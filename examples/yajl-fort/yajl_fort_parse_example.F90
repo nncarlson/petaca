@@ -141,24 +141,24 @@ contains
     type(echo_callbacks), target :: callbacks
     type(fyajl_parser), target :: parser
     type(fyajl_status) :: stat
-    integer :: ios, last_pos, curr_pos, buflen
+    integer :: ios, buflen
     character :: buffer(128) ! intentionally small buffer
     
     call parser%init (callbacks)
     call parser%set_option (FYAJL_ALLOW_COMMENTS)
     
     open(10,file=trim(file),action='read',access='stream',form='unformatted')
-    inquire(10,pos=last_pos)
     do
-      read(10,iostat=ios) buffer
+      do buflen = 1, size(buffer)
+        read(10,iostat=ios) buffer(buflen)
+        if (ios /= 0) exit
+      end do
       if (ios /= 0 .and. ios /= iostat_end) then
         write(error_unit,'(a,i0)') 'read error: iostat=', ios
         exit
       end if
 
-      inquire(10,pos=curr_pos)
-      buflen = curr_pos - last_pos
-      last_pos = curr_pos
+      buflen = buflen - 1
       if (buflen > 0) then
         call parser%parse (buffer(:buflen), stat)
         if (stat /= FYAJL_STATUS_OK) then

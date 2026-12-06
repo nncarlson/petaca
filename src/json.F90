@@ -714,7 +714,6 @@ contains
     !! Initialize the parser
     call parser%init (builder)
     call parser%set_option (FYAJL_ALLOW_COMMENTS)
-    call parser%set_option (FYAJL_ALLOW_TRAILING_GARBAGE)
 
     inquire(unit,pos=last_pos)  ! starting position in stream
     do
@@ -778,8 +777,6 @@ contains
     call c_f_pointer (c_loc(string(1:1)), buffer, shape=[len(string)])
 
     call parser%init (builder)
-    !call parser%set_option (FYAJL_ALLOW_COMMENTS)
-    !call parser%set_option (FYAJL_ALLOW_TRAILING_GARBAGE)
     call parser%parse (buffer, yajl_stat)
     if (yajl_stat /= FYAJL_STATUS_OK) then
       errmsg = fyajl_get_error(parser, .true., buffer)

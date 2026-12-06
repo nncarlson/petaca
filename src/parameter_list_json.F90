@@ -247,7 +247,6 @@ contains
     call builder%init (plist)
     call parser%init (builder)
     call parser%set_option (FYAJL_ALLOW_COMMENTS)
-    call parser%set_option (FYAJL_ALLOW_TRAILING_GARBAGE)
 
     inquire(unit,pos=last_pos)  ! starting position in stream
     do

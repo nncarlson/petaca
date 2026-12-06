@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20.2)
 
-project(Petaca Fortran C)
+project(Petaca LANGUAGES Fortran)
 
 # CMake does not currently provide the PIC flag for LLVMFlang on Linux.
 # LLVMFlang 23 requires it for shared-library builds; older tested versions
@@ -14,12 +14,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
 endif()
 
 set(CMAKE_MODULE_PATH "${Petaca_SOURCE_DIR}/cmake/")
-
-# If necessary, set YAJL_ROOT to the yajl installation root
-find_package(YAJL REQUIRED)
-if(YAJL_VERSION VERSION_LESS "2.0.1")
-  message(FATAL_ERROR "libyajl 2.0.1 or later is required")
-endif()
 
 # CMake build options
 option(BUILD_EXAMPLES "Build example programs" OFF)
@@ -65,6 +59,7 @@ add_compile_definitions(
   $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:GNU_PR114827>
   $<$<COMPILE_LANG_AND_ID:Fortran,NAG>:NAG_BUG20231204>
   $<$<COMPILE_LANG_AND_ID:Fortran,NAG>:NAG_BUG20231206>
+  $<$<COMPILE_LANG_AND_ID:Fortran,NAG>:NAG_BUG20261205>
 )
 
 # Required compiler options

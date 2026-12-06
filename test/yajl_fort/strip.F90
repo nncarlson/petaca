@@ -155,7 +155,7 @@ program strip_json
   use strip_cb_type
   implicit none
 
-  integer :: ios, lun, last_pos, curr_pos, buflen
+  integer :: ios, lun, buflen
   character(64) :: arg
   character(:), allocatable :: file
   character :: buffer(64) ! intentionally small buffer for testing
@@ -169,30 +169,30 @@ program strip_json
   else
     call get_command(arg)
     write(error_unit,'(a)') 'usage: ' // trim(arg) // ' file'
-    stop
+    error stop 1
   end if
 
   call parser%init(callbacks)
   call parser%set_option(FYAJL_ALLOW_COMMENTS)
 
-  open(newunit=lun,file=file,action='read',access='stream')
-  inquire(lun,pos=last_pos)
+  open(newunit=lun,file=file,action='read',access='stream',form='unformatted')
 
   do
-    read(lun,iostat=ios) buffer
+    do buflen = 1, size(buffer)
+      read(lun,iostat=ios) buffer(buflen)
+      if (ios /= 0) exit
+    end do
     if (ios /= 0 .and. ios /= iostat_end) then
       write(error_unit,'(a,i0)') 'read error: iostat=', ios
-      exit
+      error stop 1
     end if
 
-    inquire(lun,pos=curr_pos)
-    buflen = curr_pos - last_pos
-    last_pos = curr_pos
+    buflen = buflen - 1
     if (buflen > 0) then
       call parser%parse(buffer(:buflen), stat)
       if (stat /= FYAJL_STATUS_OK) then
         write(error_unit,'(a)') fyajl_get_error(parser, .true., buffer(:buflen))
-        exit
+        error stop 1
       end if
     end if
 
@@ -200,6 +200,7 @@ program strip_json
       call parser%complete_parse(stat)
       if (stat /= FYAJL_STATUS_OK) then
         write(error_unit,'(a)') fyajl_get_error(parser, .false., buffer(:buflen))
+        error stop 1
       end if
       exit
     end if
