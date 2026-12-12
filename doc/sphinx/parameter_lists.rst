@@ -147,8 +147,7 @@ execution is terminated.
     ``real(real32)``, ``real(real64)``, ``complex(real32)``, ``complex(real64)``,
     default ``logical``, and default ``character``.
     The kind parameters are those from the intrinsic module
-    ``iso_fortran_env``, and should cover the default integer and real kinds,
-    as well as double precision. An array ``value`` must be allocatable and
+    ``iso_fortran_env``. An array ``value`` must be allocatable and
     a character ``value`` must be deferred-length allocatable. In these latter
     cases, ``value`` is allocated with the proper size/length to hold the
     parameter value. If present, the optional argument ``default`` must have
@@ -391,8 +390,8 @@ represented quite naturally as JSON text, subject to the following restrictions:
   * Null values (the token ``null``) are not allowed.
   * 0-sized arrays are not allowed.
 
-* Comments (text from ``//`` to the end of the line) are allowed. This is an
-  extension to the JSON standard supported by the YAJL library used for parsing.
+* Stream input allows comments, including text from ``//`` to the end of the
+  line.
 
 
 The ``parameter_list_json`` module provides the following procedures for
@@ -401,12 +400,8 @@ text representation of a parameter list object.
 
 .. note::
 
-   When reading JSON text, booleans are converted to logical values of default
-   kind, integer numbers are converted to default-kind integers, and real
-   numbers to real(real64).. For numbers, this reflects
-   the behavior of the YAJL parser. A future enhancement could allow for these
-   values to be converted to user-specified kinds before being added to the
-   parameter list.
+   The JSON reader stores booleans as default-kind logicals, integers as
+   default-kind integers, and real numbers as ``real(real64)``.
 
 ``call parameter_list_from_json_stream(unit, plist, errmsg)``
   Reads JSON text from the given logical ``unit``, which must be connected for
@@ -414,6 +409,8 @@ text representation of a parameter list object.
   described above. The intent-out ``type(parameter_list)`` pointer argument
   ``plist`` returns the created parameter list. An unassociated return value
   indicates an error, in which case errmsg is assigned an explanatory message.
+  The stream must contain one complete JSON object, with optional whitespace
+  and comments before and after it.
 
 ``call parameter_list_from_json_stream(unit, name, plist, errmsg)``
   Does exactly the same thing as the preceding subroutine except that ``plist``
@@ -423,8 +420,7 @@ text representation of a parameter list object.
   generated from the name of their parent parameter lists.
 
 ``call parameter_list_from_json_string(string, plist, errmsg)``
-  Equivalent to parameter_list_from_json_stream except that the JSON text is
-  read from the character variable ``string``.
+  Reads one complete JSON object from the character variable ``string``.
 
 ``call parameters_from_json_stream(unit, plist, stat, errmsg)``
   This differs from ``parameter_list_from_json_stream`` in that ``plist``

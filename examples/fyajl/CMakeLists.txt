@@ -1,0 +1,2 @@
+add_executable(fyajl_parse_example fyajl_parse_example.F90)
+target_link_libraries(fyajl_parse_example petaca)

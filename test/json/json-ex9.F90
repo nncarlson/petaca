@@ -33,4 +33,11 @@ call json_from_string('[1,2,foo,3]', val, stat, errmsg)
 if (stat == 0) stop 1 ! should have been an error
 write(*,*) errmsg
 
+call json_from_string('{} []', val, stat, errmsg)
+if (stat == 0) stop 2
+
+call json_from_string('{"foo":0,"foo":1}', val, stat, errmsg)
+if (stat == 0 .or. .not.allocated(errmsg)) stop 3
+if (index(errmsg, 'object member with this name already exists') == 0) stop 4
+
 end

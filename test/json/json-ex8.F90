@@ -34,7 +34,8 @@ character(8), parameter :: file = 'ex8.json'
 
 !! Write a JSON file to read back in
 open(newunit=lun,file=file,status='replace',action='write')
-write(lun,'(a)') '{                          ', &
+write(lun,'(a)') '// Leading comment         ', &
+                 '{                          ', &
                  '  "foo": [ 1.0, 2.0, 3.0 ],', &
                  '  "bar": {                 ', &
                  '            "a": true,     ', &
@@ -45,8 +46,9 @@ write(lun,'(a)') '{                          ', &
 close(lun)
 
 open(newunit=lun,file=file,access='stream',action='read')
-call json_from_stream(lun, val, stat, errmsg, bufsize=32)
+call json_from_stream(lun, val, stat, errmsg)
 if (stat /= 0) stop 1
+close(lun)
 
 select type (val)
 type is (json_object)
