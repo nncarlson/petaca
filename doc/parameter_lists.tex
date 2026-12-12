@@ -332,9 +332,8 @@ as JSON text that conforms to a subset of the JSON format:
     0-sized arrays are not allowed.
   \end{itemize}
 \item
-  Comments (starting from \texttt{//} to the end of the line) are allowed;
-  this is an extention to the JSON standard that is provided by the YAJL
-  library that performs the actual parsing of the JSON text.
+  Stream input allows comments, including text from \texttt{//} to the end
+  of the line.
 \end{itemize}
 
 The \texttt{parameter_list_json} module provides the following procedures

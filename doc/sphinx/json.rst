@@ -8,7 +8,7 @@ The ``json`` module defines derived data types for representing arbitrary
 JSON data, and procedures for instantiating objects of those types from JSON
 text read from a file or string.
 
-This module uses :ref:`yajl_fort <yajl_fort>` for parsing the JSON input data.
+This module uses :ref:`fYAJL <fyajl>` to parse JSON input.
 
 .. note::
 
@@ -78,6 +78,10 @@ unit opened for unformatted stream input.
 
 The argument ``stat`` returns a nonzero value if an error occurs, and in that
 case ``errmsg`` is assigned an explanatory error message.
+
+Both readers require one complete JSON value. ``json_from_stream`` reads
+through end of file and allows ``//`` and ``/* ... */`` comments wherever
+whitespace is allowed.
 
 Examples
 ========

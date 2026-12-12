@@ -21,7 +21,7 @@ repeatedly across many software projects.
    map_any_type
    fortran_dynamic_loader
    timer_tree_type
-   yajl_fort
+   fyajl
    json
 
 

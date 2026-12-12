@@ -2,8 +2,7 @@ set(SRC
     f90_assert.F90
     fortran_dynamic_loader.F90
     map_any_type.F90
-    yajl_fort.F90
-    yajl_ext.c
+    fyajl_parser_type.F90
     json.F90
     parameter_list_type.F90
     parameter_list_json.F90
@@ -31,7 +30,7 @@ add_library(petaca ${SRC})
 set(LIB_MOD_DIR ${CMAKE_CURRENT_BINARY_DIR}/mod_files/)
 set_target_properties(petaca PROPERTIES Fortran_MODULE_DIRECTORY ${LIB_MOD_DIR})
 
-target_link_libraries(petaca PUBLIC YAJL::YAJL dl)
+target_link_libraries(petaca PUBLIC dl)
 
 target_include_directories(petaca PUBLIC
     $<BUILD_INTERFACE:${Petaca_INCLUDE_DIR}>
@@ -45,3 +44,4 @@ install(TARGETS petaca
         ARCHIVE DESTINATION lib
 )
 install(DIRECTORY ${LIB_MOD_DIR} DESTINATION lib)
+install(FILES fyajl-LICENSE DESTINATION share/licenses/petaca)

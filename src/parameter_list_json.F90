@@ -60,8 +60,7 @@
 !!    - 0-sized arrays are not allowed.
 !!  - The outer-most data element is a JSON object, which is the parameter
 !!    list to be created.
-!!  - Comments (starting from "//" to the end of the line) are allowed; this
-!!    is an extention to the JSON standard provided by the YAJL library.
+!!  - Stream input allows comments, including "//" to the end of the line.
 !!
 !!  TYPE(PARAMETER_LIST), POINTER :: PLIST
 !!  CALL PARAMETER_LIST_TO_JSON (PLIST, UNIT)
@@ -74,12 +73,8 @@
 !!
 !! NOTES
 !!
-!! * JSON integers are long long ints (64-bit typically) but these get stuffed
-!!   into default Fortran integers (32-bit typically) so there is the (unchecked)
-!!   possibility of overflow.
-!! * JSON reals are doubles which typically match Fortran double precision, and
-!!   so there is unlikely problems with overflow here, but it is unchecked so
-!!   there is a potential problem here.
+!! * The parser delivers integer(int64) and real(real64) values. Integer
+!!   values are converted to default integer without overflow checks.
 !! * Arrays of strings are allocated with a length parameter that equals the
 !!   longest string read; the others are left justified.
 !! * We don't check that the Fortran I/O unit is connected for unformatted
@@ -89,22 +84,17 @@
 !!   an array whose elements are parameter lists, which themselves could have
 !!   parameters with arrays values.  This could be addressed by introducing
 !!   an array stack similar to the parameter list stack.
-!! * The procedure for writing a JSON file does so directly and does not use
-!!   the YAJL library.  This is far simpler because of the more restrictive
-!!   semantics of a parameter list.  Moreover, there is a bug in the library
-!!   that results in a floating point value 1.0 being written as "1"; while
-!!   numerically equivalent, the latter would rightly be interpreted as an
-!!   integer when parsed by JSON.
+!! * The JSON writer emits a decimal point for real values so they read back
+!!   as reals.
 !!
 
 #include "f90_assert.fpp"
 
 module parameter_list_json
 
-  use,intrinsic :: iso_c_binding
-  use,intrinsic :: iso_fortran_env
+  use, intrinsic :: iso_fortran_env, only: int32, int64, real32, real64
   use parameter_list_type
-  use yajl_fort
+  use fyajl_parser_type, only: fyajl_callbacks, fyajl_parser, FYAJL_ALLOW_COMMENTS, FYAJL_STATUS_OK
   implicit none
   private
 
@@ -177,23 +167,22 @@ module parameter_list_json
   integer, parameter :: STATE_AVAL = 3 ! expecting an array value
   integer, parameter :: STATE_DONE = 4 ! ending state; parameter list complete
 
-  !! The callbacks type required by the YAJL_FORT parser.
+  !! Callbacks for building a parameter list.
   type, extends(fyajl_callbacks) :: plist_builder
     integer :: state
     type(parameter_list_stack) :: pstack
     character(:), allocatable :: name
     type(array_data), allocatable :: array
-    character(:), allocatable :: errmsg
   contains
     procedure :: init
-    !! Callback functions from the abstract base type
-    procedure :: start_map
-    procedure :: end_map
-    procedure :: map_key
+    !! Callbacks from the abstract base type
+    procedure :: start_object
+    procedure :: end_object
+    procedure :: member_name
     procedure :: null_value
     procedure :: logical_value
     procedure :: integer_value
-    procedure :: double_value
+    procedure :: real_value
     procedure :: string_value
     procedure :: start_array
     procedure :: end_array
@@ -223,72 +212,23 @@ contains
     if (stat /= 0) deallocate(plist)
   end subroutine
 
-
   subroutine parameters_from_json_stream(unit, plist, stat, errmsg)
-
     integer, intent(in) :: unit
     type(parameter_list), target :: plist
     integer, intent(out) :: stat
     character(:), allocatable, intent(out) :: errmsg
-
     type(plist_builder), target :: builder
-    type(fyajl_parser),  target :: parser
-    type(fyajl_status) :: yajl_stat
-
-    integer, parameter :: BUFFER_SIZE = 4096
-    character(kind=c_char) :: buffer(BUFFER_SIZE)
-    integer :: buflen, last_pos, curr_pos, ios
-
-    !TODO: check unit is open with unformatted stream access
-
-    stat = 0
-
-    !! Initialize the parser
-    call builder%init (plist)
-    call parser%init (builder)
-    call parser%set_option (FYAJL_ALLOW_COMMENTS)
-    call parser%set_option (FYAJL_ALLOW_TRAILING_GARBAGE)
-
-    inquire(unit,pos=last_pos)  ! starting position in stream
-    do
-      do buflen = 1, size(buffer)
-        read(unit,iostat=ios) buffer(buflen)
-        if (ios /= 0) exit
-      end do
-      if (ios /= 0 .and. ios /= iostat_end) then
-        allocate(character(16) :: errmsg)
-        write(errmsg,'(i0)') ios
-        errmsg = 'read error: iostat=' // trim(errmsg)
-        stat = -1
-        exit
-      end if
-      inquire(unit,pos=curr_pos)
-      buflen = curr_pos - last_pos
-      last_pos = curr_pos
-      if (buflen > 0) then
-        call parser%parse (buffer(:buflen), yajl_stat)
-        if (yajl_stat /= FYAJL_STATUS_OK) then
-          errmsg = fyajl_get_error(parser, .true., buffer(:buflen))
-          if (yajl_stat == FYAJL_STATUS_CLIENT_CANCELED) errmsg = errmsg // builder%errmsg
-          stat = -1
-          exit
-        end if
-      end if
-
-      if (ios == iostat_end) then
-        call parser%complete_parse (yajl_stat)
-        !call plist%print(output_unit, ' ')
-        if (yajl_stat /= FYAJL_STATUS_OK) then
-          errmsg = fyajl_get_error(parser, .false., buffer(:buflen))
-          if (yajl_stat == FYAJL_STATUS_CLIENT_CANCELED) errmsg = errmsg // builder%errmsg
-          stat = -1
-        end if
-        exit
-      end if
-    end do
-
-  end subroutine parameters_from_json_stream
-
+    type(fyajl_parser) :: parser
+    call builder%init(plist)
+    call parser%init(builder, FYAJL_ALLOW_COMMENTS, stat)
+    if (stat == FYAJL_STATUS_OK) call parser%parse_unit(unit, stat)
+    if (stat == FYAJL_STATUS_OK) then
+      stat = 0
+    else
+      stat = -1
+      errmsg = parser%get_error()
+    end if
+  end subroutine
 
   subroutine parameter_list_from_json_string(string, plist, errmsg)
     character(*), intent(in), target :: string
@@ -300,45 +240,24 @@ contains
     if (stat /= 0) deallocate(plist)
   end subroutine
 
-
   subroutine parameters_from_json_string(string, plist, stat, errmsg)
-
-    use,intrinsic :: iso_c_binding, only: c_loc, c_f_pointer
-
     character(*), intent(in), target :: string
     type(parameter_list), target :: plist
     integer, intent(out) :: stat
     character(:), allocatable, intent(out) :: errmsg
-
     type(plist_builder), target :: builder
-    type(fyajl_parser),  target :: parser
-    type(fyajl_status) :: yajl_stat
-    character, pointer :: buffer(:)
-
-    stat = 0
-
-    !! This may be a little dicey...
-    call c_f_pointer(c_loc(string(1:1)), buffer, shape=[len(string)])
-
+    type(fyajl_parser) :: parser
+    integer :: parser_stat
     call builder%init(plist)
     call parser%init(builder)
-    call parser%parse(buffer, yajl_stat)
-    if (yajl_stat /= FYAJL_STATUS_OK) then
-      errmsg = fyajl_get_error(parser, .true., buffer)
-      if (yajl_stat == FYAJL_STATUS_CLIENT_CANCELED) errmsg = errmsg // builder%errmsg
+    call parser%parse_string(string, stat)
+    if (stat == FYAJL_STATUS_OK) then
+      stat = 0
+    else
       stat = -1
-      return
+      errmsg = parser%get_error()
     end if
-    call parser%complete_parse(yajl_stat)
-    if (yajl_stat /= FYAJL_STATUS_OK) then
-      errmsg = fyajl_get_error(parser, .false., buffer)
-      if (yajl_stat == FYAJL_STATUS_CLIENT_CANCELED) errmsg = errmsg // builder%errmsg
-      stat = -1
-      return
-    end if
-
-  end subroutine parameters_from_json_string
-
+  end subroutine
 
   subroutine init(this, plist)
     class(plist_builder), intent(out) :: this
@@ -347,29 +266,28 @@ contains
     call this%pstack%push(plist)
   end subroutine
 
- !!!! THE CALLBACK FUNCTIONS !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+ !!!! THE CALLBACKS !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-  integer function start_map(this) result(status)
-    class(plist_builder) :: this
+  subroutine start_object(this, message)
+    class(plist_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     type(parameter_list), pointer :: plist
     select case (this%state)
     case (STATE_INIT)
       this%state = STATE_NAME           ! expecting a parameter name or map end
-      status = FYAJL_CONTINUE_PARSING
     case (STATE_PVAL)
       plist => this%pstack%peek()       ! get current parameter list context
       plist => plist%sublist(this%name) ! create the named sublist
       call this%pstack%push(plist)     ! sublist becomes the new context
       this%state = STATE_NAME           ! expecting a parameter name or map end
-      status = FYAJL_CONTINUE_PARSING
     case default
-      call unexpected_event(this, this%errmsg)
-      status = FYAJL_TERMINATE_PARSING
+      call unexpected_event(this, message)
     end select
-  end function
+  end subroutine
 
-  integer function end_map(this) result(status)
-    class(plist_builder) :: this
+  subroutine end_object(this, message)
+    class(plist_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     type(parameter_list), pointer :: plist
     select case (this%state)
     case (STATE_NAME)
@@ -379,43 +297,40 @@ contains
       else
         this%state = STATE_NAME ! expecting a parameter name or map end
       end if
-      status = FYAJL_CONTINUE_PARSING
     case default
-      call unexpected_event(this, this%errmsg)
-      status = FYAJL_TERMINATE_PARSING
+      call unexpected_event(this, message)
     end select
-  end function
+  end subroutine
 
-  integer function map_key(this, value) result(status)
-    class(plist_builder) :: this
+  subroutine member_name(this, value, message)
+    class(plist_builder), intent(inout) :: this
     character(*), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     type(parameter_list), pointer :: plist
     select case (this%state)
     case (STATE_NAME)
       plist => this%pstack%peek() ! get current parameter list context
       if (plist%is_parameter(value)) then
-        this%errmsg = 'parameter with this name already exists'
-        status = FYAJL_TERMINATE_PARSING
+        message = 'parameter with this name already exists'
       else
         this%name = value       ! cache the name for later use
         this%state = STATE_PVAL ! expecting the parameter value
-        status = FYAJL_CONTINUE_PARSING
       end if
     case default
-      call unexpected_event(this, this%errmsg)
-      status = FYAJL_TERMINATE_PARSING
+      call unexpected_event(this, message)
     end select
-  end function
+  end subroutine
 
-  integer function null_value(this) result(status)
-    class(plist_builder) :: this
-    this%errmsg = 'null values are not allowed'
-    status = FYAJL_TERMINATE_PARSING
-  end function
+  subroutine null_value(this, message)
+    class(plist_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
+    message = 'null values are not allowed'
+  end subroutine
 
-  integer function integer_value(this, value) result(status)
-    class(plist_builder) :: this
-    integer(fyajl_integer_kind), intent(in) :: value
+  subroutine integer_value(this, value, message)
+    class(plist_builder), intent(inout) :: this
+    integer(int64), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     type(parameter_list), pointer :: plist
     !TODO: check for overflow from mismatched integer types.
     select case (this%state)
@@ -423,107 +338,102 @@ contains
       plist => this%pstack%peek() ! get current parameter list context
       call plist%set(this%name, int(value))  ! create the parameter
       this%state = STATE_NAME ! expecting the next parameter name or map end
-      status = FYAJL_CONTINUE_PARSING
     case (STATE_AVAL)
       ASSERT(allocated(this%array))
-      call this%array%push_scalar(int(value), status, this%errmsg)
+      call this%array%push_scalar(int(value), message)
       this%state = STATE_AVAL ! expecting the next array value or array end
     case default
-      call unexpected_event(this, this%errmsg)
-      status = FYAJL_TERMINATE_PARSING
+      call unexpected_event(this, message)
     end select
-  end function
+  end subroutine
 
-  integer function double_value(this, value) result(status)
-    class(plist_builder) :: this
-    real(fyajl_real_kind), intent(in) :: value
+  subroutine real_value(this, value, message)
+    class(plist_builder), intent(inout) :: this
+    real(real64), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     type(parameter_list), pointer :: plist
-    !TODO: check for overflow from mismatched real types.
     select case (this%state)
     case (STATE_PVAL)
       plist => this%pstack%peek() ! get current parameter list context
-      call plist%set(this%name, real(value,kind(1.0d0))) ! create the parameter
+      call plist%set(this%name, value) ! create the parameter
       this%state = STATE_NAME ! expecting the next parameter name or map end
-      status = FYAJL_CONTINUE_PARSING
     case (STATE_AVAL)
       ASSERT(allocated(this%array))
-      call this%array%push_scalar(real(value,kind(1.0d0)), status, this%errmsg)
+      call this%array%push_scalar(value, message)
       this%state = STATE_AVAL ! expecting the next array value or array end
     case default
-      call unexpected_event(this, this%errmsg)
-      status = FYAJL_TERMINATE_PARSING
+      call unexpected_event(this, message)
     end select
-  end function
+  end subroutine
 
-  integer function logical_value(this, value) result(status)
-    class(plist_builder) :: this
+  subroutine logical_value(this, value, message)
+    class(plist_builder), intent(inout) :: this
     logical, intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     type(parameter_list), pointer :: plist
     select case (this%state)
     case (STATE_PVAL)
       plist => this%pstack%peek() ! get current parameter list context
       call plist%set(this%name, value) ! create the parameter
       this%state = STATE_NAME ! expecting the next parameter name or map end
-      status = FYAJL_CONTINUE_PARSING
     case (STATE_AVAL)
       ASSERT(allocated(this%array))
-      call this%array%push_scalar(value, status, this%errmsg)
+      call this%array%push_scalar(value, message)
       this%state = STATE_AVAL ! expecting the next array value or array end
     case default
-      call unexpected_event(this, this%errmsg)
-      status = FYAJL_TERMINATE_PARSING
+      call unexpected_event(this, message)
     end select
-  end function
+  end subroutine
 
-  integer function string_value(this, value) result(status)
-    class(plist_builder) :: this
+  subroutine string_value(this, value, message)
+    class(plist_builder), intent(inout) :: this
     character(*), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     type(parameter_list), pointer :: plist
     select case (this%state)
     case (STATE_PVAL)
       plist => this%pstack%peek() ! get current parameter list context
       call plist%set(this%name, value) ! create the parameter
       this%state = STATE_NAME ! expecting the next parameter name or map end
-      status = FYAJL_CONTINUE_PARSING
     case (STATE_AVAL)
       ASSERT(allocated(this%array))
-      call this%array%push_scalar(value, status, this%errmsg)
+      call this%array%push_scalar(value, message)
       this%state = STATE_AVAL ! expecting the next array value or array end
     case default
-      call unexpected_event(this, this%errmsg)
-      status = FYAJL_TERMINATE_PARSING
+      call unexpected_event(this, message)
     end select
-  end function
+  end subroutine
 
-  integer function start_array(this) result(status)
-    class(plist_builder) :: this
+  subroutine start_array(this, message)
+    class(plist_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     select case (this%state)
     case (STATE_PVAL)
       ASSERT(.not.allocated(this%array))
       allocate(this%array)
-      call this%array%push_array(status, this%errmsg)
-      INSIST(status == FYAJL_CONTINUE_PARSING)
+      call this%array%push_array(message)
+      INSIST(.not.allocated(message))
       this%state = STATE_AVAL ! looking for an array value
     case (STATE_AVAL)
       ASSERT(allocated(this%array))
-      call this%array%push_array(status, this%errmsg)
+      call this%array%push_array(message)
       this%state = STATE_AVAL ! looking for an array value
     case default
-      call unexpected_event(this, this%errmsg)
-      status = FYAJL_TERMINATE_PARSING
+      call unexpected_event(this, message)
     end select
-  end function
+  end subroutine
 
-  integer function end_array(this) result(status)
-    class(plist_builder) :: this
+  subroutine end_array(this, message)
+    class(plist_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     type(parameter_list), pointer :: plist
     class(*), allocatable, target :: flat_array(:)
     class(*), pointer :: array2(:,:)
     select case (this%state)
     case (STATE_AVAL)
       INSIST(allocated(this%array))
-      call this%array%pop_array(status, this%errmsg)
-      if (status == FYAJL_TERMINATE_PARSING) return
+      call this%array%pop_array(message)
+      if (allocated(message)) return
       if (this%array%complete) then
         plist => this%pstack%peek() ! current parameter list
         call this%array%to_array(flat_array)
@@ -534,22 +444,18 @@ contains
           array2(1:this%array%shape(1),1:this%array%shape(2)) => flat_array
           call plist%set(this%name, array2) ! create the parameter
         case default
-          this%errmsg = 'arrays of rank greater than 2 are not supported'
-          status = FYAJL_TERMINATE_PARSING
+          message = 'arrays of rank greater than 2 are not supported'
           return
         end select
         deallocate(this%array)
         this%state = STATE_NAME ! expecting the next parameter name or map end
-        status = FYAJL_CONTINUE_PARSING
       else
         this%state = STATE_AVAL ! looking for an array value
-        status = FYAJL_CONTINUE_PARSING
       end if
     case default
-      call unexpected_event(this, this%errmsg)
-      status = FYAJL_TERMINATE_PARSING
+      call unexpected_event(this, message)
     end select
-  end function end_array
+  end subroutine end_array
 
   subroutine unexpected_event(this, errmsg)
     class(plist_builder), intent(in) :: this
@@ -616,25 +522,22 @@ contains
 
  !!!! ARRAY_DATA TYPE-BOUND PROCEDURES !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-  subroutine array_push_scalar(this, value, status, errmsg)
+  subroutine array_push_scalar(this, value, message)
 
     class(array_data), intent(inout) :: this
     class(*), intent(in) :: value
-    integer, intent(out) :: status
-    character(:), allocatable :: errmsg
+    character(:), allocatable, intent(out) :: message
 
     if (allocated(this%shape)) then
       if (this%dim == 1) then
         if (this%index(1) < this%shape(1)) then
           this%index(1) = this%index(1) + 1
         else
-          status = FYAJL_TERMINATE_PARSING
-          errmsg = 'irregular array shape'
+          message = 'irregular array shape'
           return
         end if
       else
-        status = FYAJL_TERMINATE_PARSING
-        errmsg = 'irregular array shape'
+        message = 'irregular array shape'
         return
       end if
     else  ! discovered the array rank
@@ -646,16 +549,15 @@ contains
 
     if (allocated(this%mold)) then
       if (.not.my_same_type_as(value, this%mold)) then
-        status = FYAJL_TERMINATE_PARSING
         select type (uptr => this%mold)
         type is (integer)
-          errmsg = 'expecting an integer value'
-        type is (real(kind(1.0d0)))
-          errmsg = 'expecting a real value'
+          message = 'expecting an integer value'
+        type is (real(real64))
+          message = 'expecting a real value'
         type is (character(*))
-          errmsg = 'expecting a string value'
+          message = 'expecting a string value'
         type is (logical)
-          errmsg = 'expecting a logical value'
+          message = 'expecting a logical value'
         class default
           INSIST(.false.)
         end select
@@ -671,18 +573,14 @@ contains
       this%maxlen = max(this%maxlen, len(value))
     end select
 
-    status = FYAJL_CONTINUE_PARSING
-
   end subroutine array_push_scalar
 
 
-  subroutine array_push_array(this, status, errmsg)
+  subroutine array_push_array(this, message)
 
     class(array_data), intent(inout) :: this
-    integer, intent(out) :: status
-    character(:), allocatable :: errmsg
+    character(:), allocatable, intent(out) :: message
 
-    status = FYAJL_CONTINUE_PARSING
     if (allocated(this%shape)) then
       if (this%dim > 1) then
         if (this%index(this%dim) < this%shape(this%dim)) then
@@ -690,43 +588,36 @@ contains
           this%dim = this%dim - 1
           this%index(this%dim) = 0
         else
-          status = FYAJL_TERMINATE_PARSING
-          errmsg = 'irregular array shape'
+          message = 'irregular array shape'
         end if
       else
-        status = FYAJL_TERMINATE_PARSING
-        errmsg = 'irregular array shape'
+        message = 'irregular array shape'
       end if
     else  ! still discovering the rank
       this%dim = this%dim + 1 ! update the rank
     end if
-
   end subroutine array_push_array
 
 
-  subroutine array_pop_array(this, status, errmsg)
+  subroutine array_pop_array(this, message)
 
     class(array_data), intent(inout) :: this
-    integer, intent(out) :: status
-    character(:), allocatable :: errmsg
+    character(:), allocatable, intent(out) :: message
 
     if (allocated(this%index)) then
       if (this%index(this%dim) == 0) then
-        status = FYAJL_TERMINATE_PARSING
-        errmsg = '0-sized arrays are not allowed'
+        message = '0-sized arrays are not allowed'
         return
       end if
     else
-      status = FYAJL_TERMINATE_PARSING
-      errmsg = '0-sized arrays are not allowed'
+      message = '0-sized arrays are not allowed'
       return
     end if
 
     if (this%shape(this%dim) == huge(1)) then ! discovered the extent in this dimensiono
       this%shape(this%dim) = this%index(this%dim)
     else if (this%index(this%dim) /= this%shape(this%dim)) then
-      status = FYAJL_TERMINATE_PARSING
-      errmsg = 'irregular array shape'
+      message = 'irregular array shape'
       return
     end if
 
@@ -738,8 +629,6 @@ contains
       deallocate(this%mold)
       allocate(character(this%maxlen) :: this%mold)
     end select
-
-    status = FYAJL_CONTINUE_PARSING
 
   end subroutine array_pop_array
 
@@ -754,7 +643,7 @@ contains
       call this%values%to_array (array)
     type is (logical)
       call this%values%to_array (array)
-    type is (real(kind(1.0d0)))
+    type is (real(real64))
       call this%values%to_array (array)
     type is (character(*))
       call this%values%to_array (array)
@@ -845,12 +734,12 @@ contains
 
   subroutine queue_to_array_real(this, array)
     class(value_queue) :: this
-    real(kind(1.0d0)), intent(out) :: array(:)
+    real(real64), intent(out) :: array(:)
     integer :: n
     ASSERT(size(array) == this%size())
     do n = 1, size(array)
       select type (uptr => this%peek())
-      type is (real(fyajl_real_kind))
+      type is (real(real64))
         array(n) = uptr
       class default
         INSIST(.false.)
@@ -885,12 +774,10 @@ contains
     queue_size = this%n
   end function
 
-  !! The behavior of the intrinsic SAME_TYPE_AS function is processor-dependent
-  !! when applied to CLASS(*) variables with intrinsic dynamic type, making it
-  !! useless for the present need.  Hence this custom version.  The variables
-  !! will have one of the types returned for values by the YAJL_FORT parser,
-  !! namely an integer and real of one specific kind, default logical and
-  !! character.
+  !! The result of the intrinsic SAME_TYPE_AS function is processor-dependent
+  !! when both CLASS(*) variables have intrinsic dynamic types,
+  !! so this version checks the types stored by the JSON reader: default
+  !! integer, real(real64), default logical, and default character.
 
   logical function my_same_type_as(a, b)
     class(*), intent(in) :: a, b
@@ -901,7 +788,7 @@ contains
       select type (a)
       type is (integer)
         type_num = 1
-      type is (real(kind(1.0d0)))
+      type is (real(real64))
         type_num = 2
       type is (logical)
         type_num = 3

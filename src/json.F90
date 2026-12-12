@@ -83,7 +83,7 @@
 !!
 !! IMPLEMENTATION NOTES
 !!
-!!  (1) The yajl parser callback functions rely on the yajl parser to check
+!!  (1) The callbacks rely on fYAJL to check
 !!  that the syntax of the input is valid.  This *greatly* simplifies the
 !!  implementation of the callbacks.
 !!
@@ -108,7 +108,8 @@
 
 module json
 
-  use yajl_fort
+  use, intrinsic :: iso_fortran_env, only: int64, real64
+  use fyajl_parser_type, only: fyajl_callbacks, fyajl_parser, FYAJL_ALLOW_COMMENTS, FYAJL_STATUS_OK
   implicit none
   private
 
@@ -128,13 +129,13 @@ module json
   end interface
 
   type, extends(json_value), public :: json_integer
-    integer(fyajl_integer_kind) :: value
+    integer(int64) :: value
   contains
     procedure :: write => json_integer_write
   end type
 
   type, extends(json_value), public :: json_real
-    real(fyajl_real_kind) :: value
+    real(real64) :: value
   contains
     procedure :: write => json_real_write
   end type
@@ -241,16 +242,15 @@ module json
   type, extends(fyajl_callbacks) :: json_builder
     type(struct_stack) :: stack
     class(json_value), allocatable :: result
-    character(:), allocatable :: errmsg
   contains
-    !! Callback functions from the abstract base type
-    procedure :: start_map
-    procedure :: end_map
-    procedure :: map_key
+    !! Callbacks from the abstract base type
+    procedure :: start_object
+    procedure :: end_object
+    procedure :: member_name
     procedure :: null_value
     procedure :: logical_value
     procedure :: integer_value
-    procedure :: double_value
+    procedure :: real_value
     procedure :: string_value
     procedure :: start_array
     procedure :: end_array
@@ -566,104 +566,110 @@ contains
     end if
   end subroutine struct_stack_pop
 
-!!!! YAJL_FORT PARSER CALLBACK FUNCTIONS !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!!! FYAJL PARSER CALLBACKS !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-  integer function start_map (this) result (status)
-    class(json_builder) :: this
+  subroutine start_object (this, message)
+    class(json_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     class(json_struct), allocatable :: struct
     allocate(json_object :: struct)
     call this%stack%push (struct)
-    status = FYAJL_CONTINUE_PARSING
-  end function start_map
+  end subroutine start_object
 
-  integer function end_map (this) result (status)
-    class(json_builder) :: this
+  subroutine end_object (this, message)
+    class(json_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     class(json_struct), allocatable :: value
     class(json_value), allocatable :: val
     call this%stack%pop (value)
     call move_alloc (value, val)  ! see Note 3
-    status = store_value(this, val)
-  end function end_map
+    call store_value(this, val)
+  end subroutine end_object
 
-  integer function map_key (this, value) result (status)
-    class(json_builder) :: this
+  subroutine member_name (this, value, message)
+    class(json_builder), intent(inout) :: this
     character(*), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     class(json_struct), allocatable :: struct
     call this%stack%pop (struct)
     select type (struct)
-    type is (json_object) ! this must be true if yajl is doing its job
+    type is (json_object) ! this must be true because the parser checks the syntax
       if (struct%mapped(value)) then
-        this%errmsg = 'object member with this name already exists'
-        status = FYAJL_TERMINATE_PARSING
+        message = 'object member with this name already exists'
         return
       end if
     end select
     call this%stack%push (struct, value)
-    status = FYAJL_CONTINUE_PARSING
-  end function map_key
+  end subroutine member_name
 
-  integer function start_array (this) result (status)
-    class(json_builder) :: this
+  subroutine start_array (this, message)
+    class(json_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     class(json_struct), allocatable :: struct
     allocate(json_array :: struct)
     call this%stack%push (struct)
-    status = FYAJL_CONTINUE_PARSING
-  end function start_array
+  end subroutine start_array
 
-  integer function end_array (this) result (status)
-    class(json_builder) :: this
+  subroutine end_array (this, message)
+    class(json_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     class(json_struct), allocatable :: value
     class(json_value), allocatable :: val
-    call this%stack%pop (value) ! json_array if yajl is doing its job
+    call this%stack%pop (value) ! json_array because the parser checks the syntax
     call move_alloc (value, val)  ! see Note 3
-    status = store_value(this, val)
-  end function end_array
+    call store_value(this, val)
+  end subroutine end_array
 
-  integer function null_value (this) result (status)
-    class(json_builder) :: this
+  subroutine null_value (this, message)
+    class(json_builder), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     class(json_value), allocatable :: val
     val = json_null()
-    status = store_value(this, val)
-  end function null_value
+    call store_value(this, val)
+  end subroutine null_value
 
-  integer function integer_value (this, value) result (status)
-    class(json_builder) :: this
-    integer(fyajl_integer_kind), intent(in) :: value
+  subroutine integer_value (this, value, message)
+    class(json_builder), intent(inout) :: this
+    integer(int64), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     class(json_value), allocatable :: val
     val = json_integer(value)
-    status = store_value(this, val)
-  end function integer_value
+    call store_value(this, val)
+  end subroutine integer_value
 
-  integer function double_value (this, value) result (status)
-    class(json_builder) :: this
-    real(fyajl_real_kind), intent(in) :: value
+  subroutine real_value (this, value, message)
+    class(json_builder), intent(inout) :: this
+    real(real64), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     class(json_value), allocatable :: val
     val = json_real(value)
-    status = store_value(this, val)
-  end function double_value
+    call store_value(this, val)
+  end subroutine real_value
 
-  integer function logical_value (this, value) result (status)
-    class(json_builder) :: this
+  subroutine logical_value (this, value, message)
+    class(json_builder), intent(inout) :: this
     logical, intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     class(json_value), allocatable :: val
     val = json_boolean(value)
-    status = store_value(this, val)
-  end function logical_value
+    call store_value(this, val)
+  end subroutine logical_value
 
-  integer function string_value (this, value) result (status)
-    class(json_builder) :: this
+  subroutine string_value (this, value, message)
+    class(json_builder), intent(inout) :: this
     character(*), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     class(json_value), allocatable :: val
     val = json_string(value)
-    status = store_value(this, val)
-  end function string_value
+    call store_value(this, val)
+  end subroutine string_value
 
   !! This auxiliary procedure stores the passed json_value.  If an object or
   !! array is under construction, it is added to that structure; otherwise,
   !! the json_value is the final result from parsing.
 
-  integer function store_value (this, value) result (status)
-    class(json_builder) :: this
+  subroutine store_value (this, value)
+    class(json_builder), intent(inout) :: this
     class(json_value), allocatable, intent(inout) :: value
     class(json_struct), allocatable :: struct
     character(:), allocatable :: name
@@ -679,123 +685,48 @@ contains
     else
       call move_alloc (value, this%result)
     end if
-    status = FYAJL_CONTINUE_PARSING
-  end function store_value
+  end subroutine store_value
 
-  subroutine json_from_stream (unit, value, stat, errmsg, bufsize)
-
-    use,intrinsic :: iso_fortran_env, only: iostat_end
-    use,intrinsic :: iso_c_binding, only: c_char
-
+  subroutine json_from_stream (unit, value, stat, errmsg)
     integer, intent(in) :: unit
     class(json_value), allocatable, intent(out) :: value
     integer, intent(out) :: stat
     character(:), allocatable, intent(out) :: errmsg
-    integer, intent(in), optional :: bufsize  ! for testing purposes mostly
 
     type(json_builder), target :: builder
-    type(fyajl_parser), target :: parser
-    type(fyajl_status) :: yajl_stat
+    type(fyajl_parser) :: parser
+    integer :: parser_stat
 
-    integer, parameter :: BUFFER_SIZE = 4096
-    character(kind=c_char), allocatable :: buffer(:)
-    integer :: buflen, last_pos, curr_pos, ios
-
-    !TODO: check unit is open with unformatted stream access
-
-    stat = 0
-
-    if (present(bufsize)) then
-      allocate(buffer(bufsize))
+    call parser%init(builder, FYAJL_ALLOW_COMMENTS, parser_stat)
+    if (parser_stat == FYAJL_STATUS_OK) call parser%parse_unit(unit, parser_stat)
+    if (parser_stat == FYAJL_STATUS_OK) then
+      stat = 0
+      call move_alloc(builder%result, value)
     else
-      allocate(buffer(BUFFER_SIZE))
+      stat = -1
+      errmsg = parser%get_error()
     end if
-
-    !! Initialize the parser
-    call parser%init (builder)
-    call parser%set_option (FYAJL_ALLOW_COMMENTS)
-    call parser%set_option (FYAJL_ALLOW_TRAILING_GARBAGE)
-
-    inquire(unit,pos=last_pos)  ! starting position in stream
-    do
-      do buflen = 1, size(buffer)
-        read(unit,iostat=ios) buffer(buflen)
-        if (ios /= 0) exit
-      end do
-      if (ios /= 0 .and. ios /= iostat_end) then
-        allocate(character(16) :: errmsg)
-        write(errmsg,'(i0)') ios
-        errmsg = 'read error: iostat=' // trim(errmsg)
-        stat = -1
-        exit
-      end if
-
-      inquire(unit,pos=curr_pos)
-      buflen = curr_pos - last_pos
-      last_pos = curr_pos
-      if (buflen > 0) then
-        call parser%parse (buffer(:buflen), yajl_stat)
-        if (yajl_stat /= FYAJL_STATUS_OK) then
-          errmsg = fyajl_get_error(parser, .true., buffer(:buflen))
-          if (yajl_stat == FYAJL_STATUS_CLIENT_CANCELED) errmsg = errmsg // builder%errmsg
-          stat = -1
-          exit
-        end if
-      end if
-
-      if (ios == iostat_end) then
-        call parser%complete_parse (yajl_stat)
-        if (yajl_stat /= FYAJL_STATUS_OK) then
-          errmsg = fyajl_get_error(parser, .false., buffer(:buflen))
-          if (yajl_stat == FYAJL_STATUS_CLIENT_CANCELED) errmsg = errmsg // builder%errmsg
-          stat = -1
-        else
-          call move_alloc (builder%result, value)
-        end if
-        exit
-      end if
-    end do
-
   end subroutine json_from_stream
 
   subroutine json_from_string (string, value, stat, errmsg)
-
-    use,intrinsic :: iso_c_binding, only: c_loc, c_f_pointer
-
     character(*), intent(in), target :: string
     class(json_value), allocatable, intent(out) :: value
     integer, intent(out) :: stat
     character(:), allocatable, intent(out) :: errmsg
 
     type(json_builder), target :: builder
-    type(fyajl_parser), target :: parser
-    type(fyajl_status) :: yajl_stat
-    character, pointer :: buffer(:)
+    type(fyajl_parser) :: parser
+    integer :: parser_stat
 
-    stat = 0
-
-    !! This may be a little dicey...
-    call c_f_pointer (c_loc(string(1:1)), buffer, shape=[len(string)])
-
-    call parser%init (builder)
-    !call parser%set_option (FYAJL_ALLOW_COMMENTS)
-    !call parser%set_option (FYAJL_ALLOW_TRAILING_GARBAGE)
-    call parser%parse (buffer, yajl_stat)
-    if (yajl_stat /= FYAJL_STATUS_OK) then
-      errmsg = fyajl_get_error(parser, .true., buffer)
-      if (yajl_stat == FYAJL_STATUS_CLIENT_CANCELED) errmsg = errmsg // builder%errmsg
+    call parser%init(builder)
+    call parser%parse_string(string, parser_stat)
+    if (parser_stat == FYAJL_STATUS_OK) then
+      stat = 0
+      call move_alloc(builder%result, value)
+    else
       stat = -1
-      return
+      errmsg = parser%get_error()
     end if
-    call parser%complete_parse (yajl_stat)
-    if (yajl_stat /= FYAJL_STATUS_OK) then
-      errmsg = fyajl_get_error(parser, .false., buffer)
-      if (yajl_stat == FYAJL_STATUS_CLIENT_CANCELED) errmsg = errmsg // builder%errmsg
-      stat = -1
-      return
-    end if
-    call move_alloc (builder%result, value)
-
   end subroutine json_from_string
 
 end module json

@@ -24,8 +24,8 @@
 
 module strip_cb_type
 
-  use,intrinsic :: iso_fortran_env, only: output_unit
-  use yajl_fort
+  use,intrinsic :: iso_fortran_env, only: output_unit, int64, real64
+  use fyajl_parser_type, only: fyajl_callbacks
   implicit none
   private
 
@@ -33,13 +33,13 @@ module strip_cb_type
     integer :: top = 1
     logical :: comma(99) = .false.
   contains
-    procedure :: start_map
-    procedure :: end_map
-    procedure :: map_key
+    procedure :: start_object
+    procedure :: end_object
+    procedure :: member_name
     procedure :: null_value
     procedure :: logical_value
     procedure :: integer_value
-    procedure :: double_value
+    procedure :: real_value
     procedure :: string_value
     procedure :: start_array
     procedure :: end_array
@@ -65,145 +65,123 @@ contains
     this%comma(this%top) = next
   end subroutine
 
-  integer function null_value(this) result(stat)
-    class(strip_cb) :: this
+  subroutine null_value (this, message)
+    class(strip_cb), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     call write_comma(this, next=.true.)
     write(output_unit,'("null")',advance='no')
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
-  integer function logical_value(this, value) result(stat)
-    class(strip_cb) :: this
+  subroutine logical_value (this, value, message)
+    class(strip_cb), intent(inout) :: this
     logical, intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     call write_comma(this, next=.true.)
     if (value) then
       write(output_unit,'("true")',advance='no')
     else
       write(output_unit,'("false")',advance='no')
     end if
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
-  integer function integer_value(this, value) result(stat)
-    class(strip_cb) :: this
-    integer(fyajl_integer_kind), intent(in) :: value
+  subroutine integer_value (this, value, message)
+    class(strip_cb), intent(inout) :: this
+    integer(int64), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     call write_comma(this, next=.true.)
     write(output_unit,'(i0)',advance='no') value
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
-  integer function double_value(this, value) result(stat)
-    class(strip_cb) :: this
-    real(fyajl_real_kind), intent(in) :: value
+  subroutine real_value (this, value, message)
+    class(strip_cb), intent(inout) :: this
+    real(real64), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     call write_comma(this, next=.true.)
     write(output_unit,'(es12.5)',advance='no') value
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
-  integer function string_value(this, value) result(stat)
-    class(strip_cb) :: this
+  subroutine string_value (this, value, message)
+    class(strip_cb), intent(inout) :: this
     character(*), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     call write_comma(this, next=.true.)
     write(output_unit,'(3a)',advance='no') '"', value, '"'
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
-  integer function map_key(this, value) result(stat)
-    class(strip_cb) :: this
+  subroutine member_name (this, value, message)
+    class(strip_cb), intent(inout) :: this
     character(*), intent(in) :: value
+    character(:), allocatable, intent(out) :: message
     call write_comma(this, next=.false.)
     write(output_unit,'(3a)',advance='no') '"', value, '":'
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
-  integer function start_map(this) result(stat)
-    class(strip_cb) :: this
+  subroutine start_object (this, message)
+    class(strip_cb), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     call write_comma(this, next=.true.)
     write(output_unit,'("{")',advance='no')
     call push(this)
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
-  integer function end_map(this) result(stat)
-    class(strip_cb) :: this
+  subroutine end_object (this, message)
+    class(strip_cb), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     write(output_unit,'("}")',advance='no')
     call pop(this)
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
-  integer function start_array(this) result(stat)
-    class(strip_cb) :: this
+  subroutine start_array (this, message)
+    class(strip_cb), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     call write_comma(this, next=.true.)
     write(output_unit,'("[")',advance='no')
     call push(this)
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
-  integer function end_array(this) result(stat)
-    class(strip_cb) :: this
+  subroutine end_array (this, message)
+    class(strip_cb), intent(inout) :: this
+    character(:), allocatable, intent(out) :: message
     write(output_unit,'("]")',advance='no')
     call pop(this)
-    stat = FYAJL_CONTINUE_PARSING
-  end function
+  end subroutine
 
 end module
 
 program strip_json
 
-  use,intrinsic :: iso_fortran_env
-  use yajl_fort
-  use strip_cb_type
+  use, intrinsic :: iso_fortran_env, only: error_unit
+  use fyajl_parser_type, only: fyajl_parser, FYAJL_ALLOW_COMMENTS, FYAJL_STATUS_OK
+  use strip_cb_type, only: strip_cb
   implicit none
 
-  integer :: ios, lun, last_pos, curr_pos, buflen
-  character(64) :: arg
+  integer :: unit, stat, length
   character(:), allocatable :: file
-  character :: buffer(64) ! intentionally small buffer for testing
+  character(512) :: iomsg
   type(strip_cb), target :: callbacks
-  type(fyajl_parser), target :: parser
-  type(fyajl_status) :: stat
+  type(fyajl_parser) :: parser
 
-  if (command_argument_count() == 1) then
-    call get_command_argument(1, arg)
-    file = trim(arg)
-  else
-    call get_command(arg)
-    write(error_unit,'(a)') 'usage: ' // trim(arg) // ' file'
-    stop
+  if (command_argument_count() /= 1) then
+    write(error_unit,'(a)') 'usage: json-strip file'
+    stop 1
+  end if
+  call get_command_argument(1, length=length)
+  allocate(character(length) :: file)
+  call get_command_argument(1, file)
+
+  open(newunit=unit, file=file, status='old', action='read', access='stream', form='unformatted', &
+      iostat=stat, iomsg=iomsg)
+  if (stat /= 0) then
+    write(error_unit,'(a)') trim(iomsg)
+    stop 1
   end if
 
-  call parser%init(callbacks)
-  call parser%set_option(FYAJL_ALLOW_COMMENTS)
+  call parser%init(callbacks, FYAJL_ALLOW_COMMENTS, stat)
+  if (stat == FYAJL_STATUS_OK) call parser%parse_unit(unit, stat)
+  close(unit)
+  if (stat /= FYAJL_STATUS_OK) then
+    write(error_unit,'(a)') parser%get_error()
+    stop 1
+  end if
 
-  open(newunit=lun,file=file,action='read',access='stream')
-  inquire(lun,pos=last_pos)
-
-  do
-    read(lun,iostat=ios) buffer
-    if (ios /= 0 .and. ios /= iostat_end) then
-      write(error_unit,'(a,i0)') 'read error: iostat=', ios
-      exit
-    end if
-
-    inquire(lun,pos=curr_pos)
-    buflen = curr_pos - last_pos
-    last_pos = curr_pos
-    if (buflen > 0) then
-      call parser%parse(buffer(:buflen), stat)
-      if (stat /= FYAJL_STATUS_OK) then
-        write(error_unit,'(a)') fyajl_get_error(parser, .true., buffer(:buflen))
-        exit
-      end if
-    end if
-
-    if (ios == iostat_end) then
-      call parser%complete_parse(stat)
-      if (stat /= FYAJL_STATUS_OK) then
-        write(error_unit,'(a)') fyajl_get_error(parser, .false., buffer(:buflen))
-      end if
-      exit
-    end if
-  end do
-  close(lun)
-
-end program
+end program strip_json

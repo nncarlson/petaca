@@ -69,6 +69,11 @@ contains
     character(:), allocatable :: errmsg
     call parameter_list_from_json_string('{"array":[1,2.0]}', plist, errmsg)
     if (associated(plist)) call write_fail('test_vector_invalid failed test 1')
+    if (allocated(errmsg)) then
+      if (index(errmsg, 'expecting an integer value') == 0) call write_fail('expected a mixed-array diagnostic')
+    else
+      call write_fail('missing mixed-array diagnostic')
+    end if
     call parameter_list_from_json_string('{"array":[1,true]}', plist, errmsg)
     if (associated(plist)) call write_fail('test_vector_invalid failed test 2')
     call parameter_list_from_json_string('{"array":[1,"girl"]}', plist, errmsg)
