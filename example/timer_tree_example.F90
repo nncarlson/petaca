@@ -27,7 +27,8 @@ program timer_tree_example
   use timer_tree_type
   use,intrinsic :: iso_fortran_env, only: output_unit
 
-  real :: tspin, x
+  real :: tspin
+  real, volatile :: x ! Keep the timed work in optimized builds.
   integer :: nspin
 
   call calibrate_spin ! configures spin to do a fixed amount of work
