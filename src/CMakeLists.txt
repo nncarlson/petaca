@@ -27,13 +27,31 @@ if(NOT BUILD_SHARED_LIBS AND NOT DEFINED CMAKE_POSITION_INDEPENDENT_CODE)
   set_property(TARGET petaca PROPERTY POSITION_INDEPENDENT_CODE ON)
 endif()
 
-target_link_libraries(petaca PUBLIC ${CMAKE_DL_LIBS} ParameterList::parameter_list)
+target_link_libraries(petaca PUBLIC ${CMAKE_DL_LIBS}
+  "$<BUILD_INTERFACE:ParameterList::parameter_list>")
 target_include_directories(petaca PUBLIC
     "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
     "$<BUILD_INTERFACE:${LIB_MOD_DIR}>"
     "$<INSTALL_INTERFACE:lib>")
 
 if(PETACA_ENABLE_INSTALL)
-  install(TARGETS petaca EXPORT PetacaTargets LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)
-  install(DIRECTORY "${LIB_MOD_DIR}" DESTINATION lib)
+  include(CMakePackageConfigHelpers)
+  if(BUILD_SHARED_LIBS)
+    if(APPLE)
+      set_property(TARGET petaca APPEND PROPERTY INSTALL_RPATH "@loader_path")
+    elseif(UNIX)
+      set_property(TARGET petaca APPEND PROPERTY INSTALL_RPATH "$ORIGIN")
+    endif()
+  endif()
+
+  install(TARGETS petaca EXPORT PetacaTargets
+    LIBRARY DESTINATION lib ARCHIVE DESTINATION lib RUNTIME DESTINATION bin)
+  install(DIRECTORY "${LIB_MOD_DIR}" DESTINATION lib FILES_MATCHING PATTERN "*.[mM][oO][dD]")
+  install(FILES "${PROJECT_SOURCE_DIR}/LICENSE" DESTINATION share/licenses/petaca)
+
+  set(config_dir lib/cmake/Petaca)
+  configure_package_config_file("${PROJECT_SOURCE_DIR}/cmake/PetacaConfig.cmake.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/PetacaConfig.cmake" INSTALL_DESTINATION "${config_dir}")
+  install(EXPORT PetacaTargets NAMESPACE Petaca:: DESTINATION "${config_dir}")
+  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/PetacaConfig.cmake" DESTINATION "${config_dir}")
 endif()
