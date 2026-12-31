@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20.2)
+cmake_minimum_required(VERSION 3.21)
 
 project(Petaca Fortran)
 
@@ -20,6 +20,9 @@ option(BUILD_EXAMPLES "Build example programs" OFF)
 option(BUILD_HTML "Build HTML documentation (requires Sphinx)" OFF)
 option(BUILD_SHARED_LIBS "Build shared object library" ON)
 option(ENABLE_STD_MOD_PROC_NAME "Build with -assume std_mod_proc_name when using Intel" OFF)
+
+option(PETACA_ENABLE_INSTALL "Install Petaca and its dependencies" ${PROJECT_IS_TOP_LEVEL})
+include(cmake/FetchParameterList.cmake)
 
 # Some Fortran compilers may not support 128-bit reals
 include(CheckFortranSourceCompiles)

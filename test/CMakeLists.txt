@@ -1,8 +1,6 @@
 add_subdirectory(fortran_dynamic_loader)
 add_subdirectory(map_any_type)
-add_subdirectory(parameter_list_type)
 add_subdirectory(state_history_type)
 add_subdirectory(secure_hash)
 add_subdirectory(timer_tree)
-add_subdirectory(fyajl)
 add_subdirectory(json)
