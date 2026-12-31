@@ -12,8 +12,8 @@ distribution. Installing over an old tree can leave obsolete module files behind
    ctest --test-dir build --output-on-failure
    cmake --install build
 
-A standalone build defaults to shared libraries. Pass
-``-DBUILD_SHARED_LIBS=OFF`` to build three static archives. Static libraries
+A standalone build defaults to static libraries. Pass
+``-DBUILD_SHARED_LIBS=ON`` to build three shared libraries. Static libraries
 default to position-independent code so they can be used in plugins.
 Use a separate prefix for each compiler and incompatible set of ABI flags.
 The compiler-specific ``.mod`` files are installed beside the libraries in

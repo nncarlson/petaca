@@ -14,7 +14,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
 endif()
 
 if(PROJECT_IS_TOP_LEVEL)
-  option(BUILD_SHARED_LIBS "Build shared libraries" ON)
+  option(BUILD_SHARED_LIBS "Build shared libraries" OFF)
   if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
   endif()
