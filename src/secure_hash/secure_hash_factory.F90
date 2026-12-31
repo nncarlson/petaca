@@ -41,7 +41,7 @@
 !!    to a missing implementation of a Fortran 2008 feature.
 !!
 
-#include "f90_assert.fpp"
+#include "petaca_assert.inc"
 
 module secure_hash_factory
 

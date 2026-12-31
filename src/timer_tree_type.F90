@@ -128,7 +128,7 @@
 !! This provides an accurate measure of real time in threaded contexts. 
 !!
 
-#include "f90_assert.fpp"
+#include "petaca_assert.inc"
 
 module timer_tree_type
 

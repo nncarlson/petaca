@@ -1,5 +1,5 @@
 set(SRC
-    f90_assert.F90
+    petaca_assert.f90
     fortran_dynamic_loader.F90
     map_any_type.F90
     state_history_type.F90
@@ -28,8 +28,9 @@ endif()
 
 target_link_libraries(petaca PUBLIC ${CMAKE_DL_LIBS}
   "$<BUILD_INTERFACE:ParameterList::parameter_list>")
-target_include_directories(petaca PUBLIC
-    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
+target_include_directories(petaca
+  PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}"
+  PUBLIC
     "$<BUILD_INTERFACE:${LIB_MOD_DIR}>"
     "$<INSTALL_INTERFACE:lib>")
 

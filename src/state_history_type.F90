@@ -139,7 +139,7 @@
 !! an auxillary type (PTR_BOX) and declare an array of this type.
 !!
 
-#include "f90_assert.fpp"
+#include "petaca_assert.inc"
 
 module state_history_type
 

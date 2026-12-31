@@ -43,7 +43,7 @@
 !!    that is added to the end of the message by the DIGEST method
 !!
 
-#include "f90_assert.fpp"
+#include "petaca_assert.inc"
 
 module sha1_hash_type
 

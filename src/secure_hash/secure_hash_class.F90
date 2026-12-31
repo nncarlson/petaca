@@ -94,7 +94,7 @@
 #define NAG_WORKAROUND
 #endif
 
-#include "f90_assert.fpp"
+#include "petaca_assert.inc"
 
 module secure_hash_class
 

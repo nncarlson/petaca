@@ -1,7 +1,7 @@
 # Petaca
 
 Petaca collects modern Fortran modules for associative maps, state history,
-hierarchical timers, dynamic loading, hashing, and assertions. The repository
+hierarchical timers, dynamic loading, and hashing. The repository
 also contains separate tridiagonal solver and WAVL tree projects.
 
 Two independently maintained components are included in the collection:
