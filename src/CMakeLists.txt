@@ -18,21 +18,22 @@ endif()
 
 
 add_library(petaca ${SRC})
+add_library(Petaca::petaca ALIAS petaca)
+petaca_compile_settings(petaca)
 
-set(LIB_MOD_DIR ${CMAKE_CURRENT_BINARY_DIR}/mod_files/)
-set_target_properties(petaca PROPERTIES Fortran_MODULE_DIRECTORY ${LIB_MOD_DIR})
+set(LIB_MOD_DIR "${CMAKE_CURRENT_BINARY_DIR}/mod_files/")
+set_target_properties(petaca PROPERTIES Fortran_MODULE_DIRECTORY "${LIB_MOD_DIR}")
+if(NOT BUILD_SHARED_LIBS AND NOT DEFINED CMAKE_POSITION_INDEPENDENT_CODE)
+  set_property(TARGET petaca PROPERTY POSITION_INDEPENDENT_CODE ON)
+endif()
 
-target_link_libraries(petaca PUBLIC dl ParameterList::parameter_list)
-
+target_link_libraries(petaca PUBLIC ${CMAKE_DL_LIBS} ParameterList::parameter_list)
 target_include_directories(petaca PUBLIC
-    $<BUILD_INTERFACE:${Petaca_INCLUDE_DIR}>
-    $<BUILD_INTERFACE:${LIB_MOD_DIR}>
-    $<INSTALL_INTERFACE:lib>
-)
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>"
+    "$<BUILD_INTERFACE:${LIB_MOD_DIR}>"
+    "$<INSTALL_INTERFACE:lib>")
 
-install(TARGETS petaca
-        EXPORT  petaca
-        LIBRARY DESTINATION lib
-        ARCHIVE DESTINATION lib
-)
-install(DIRECTORY ${LIB_MOD_DIR} DESTINATION lib)
+if(PETACA_ENABLE_INSTALL)
+  install(TARGETS petaca EXPORT PetacaTargets LIBRARY DESTINATION lib ARCHIVE DESTINATION lib)
+  install(DIRECTORY "${LIB_MOD_DIR}" DESTINATION lib)
+endif()

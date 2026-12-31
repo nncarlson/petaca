@@ -13,76 +13,47 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
   set(CMAKE_Fortran_COMPILE_OPTIONS_PIC "-fPIC")
 endif()
 
-set(CMAKE_MODULE_PATH "${Petaca_SOURCE_DIR}/cmake/")
-
-# CMake build options
-option(BUILD_EXAMPLES "Build example programs" OFF)
-option(BUILD_HTML "Build HTML documentation (requires Sphinx)" OFF)
-option(BUILD_SHARED_LIBS "Build shared object library" ON)
+if(PROJECT_IS_TOP_LEVEL)
+  option(BUILD_SHARED_LIBS "Build shared libraries" ON)
+  if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+  endif()
+endif()
+option(PETACA_BUILD_TESTING "Build Petaca tests" ${PROJECT_IS_TOP_LEVEL})
+option(PETACA_ENABLE_INSTALL "Install Petaca and its dependencies" ${PROJECT_IS_TOP_LEVEL})
+option(PETACA_BUILD_EXAMPLES "Build Petaca examples" OFF)
+option(PETACA_BUILD_HTML "Build HTML documentation (requires Sphinx)" OFF)
 option(ENABLE_STD_MOD_PROC_NAME "Build with -assume std_mod_proc_name when using Intel" OFF)
 
-option(PETACA_ENABLE_INSTALL "Install Petaca and its dependencies" ${PROJECT_IS_TOP_LEVEL})
 include(cmake/FetchParameterList.cmake)
-
-# Some Fortran compilers may not support 128-bit reals
 include(CheckFortranSourceCompiles)
-check_fortran_source_compiles("use::iso_fortran_env;real(real128)::x;end" real128 SRC_EXT ".f90")
-if(real128)
-  add_compile_definitions($<$<COMPILE_LANGUAGE:Fortran>:HAVE_REAL128>)
-endif()
+check_fortran_source_compiles("use::iso_fortran_env;real(real128)::x;end" PETACA_REAL128 SRC_EXT ".f90")
 
-include(CTest) # defines option BUILD_TESTING (on)
-
-if(NOT CMAKE_BUILD_TYPE)
-  message(STATUS "Setting build type to 'Release' as none was specified")
-  set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build" FORCE)
-endif()
-
-# Set missing CMake defaults for the NAG Fortran compiler
-if(CMAKE_Fortran_COMPILER_ID STREQUAL NAG)
-  set(CMAKE_Fortran_FLAGS_DEBUG "-u -O0 -gline -C -nan")
-  set(CMAKE_Fortran_FLAGS_RELEASE "-u -O3")
-  set(CMAKE_Fortran_FLAGS_RELWITHDEBINFO "${CMAKE_Fortran_FLAGS_RELEASE} -g")
-endif()
-
-set(Petaca_INCLUDE_DIR ${Petaca_SOURCE_DIR}/include)
-
-# Disable assertions in release builds
-add_compile_definitions($<$<CONFIG:Release,RelWithDebInfo>:NDEBUG>)
-
-# Compiler bug workarounds
-add_compile_definitions(
-  $<$<COMPILE_LANG_AND_ID:Fortran,Intel>:INTEL_BUG20231123>
-  $<$<COMPILE_LANG_AND_ID:Fortran,IntelLLVM>:INTEL_BUG20231122>
-  $<$<COMPILE_LANG_AND_ID:Fortran,IntelLLVM>:INTEL_BUG20231123>
-  $<$<COMPILE_LANG_AND_ID:Fortran,Intel,IntelLLVM>:INTEL_BUG20231205>
-  $<$<COMPILE_LANG_AND_ID:Fortran,Intel,IntelLLVM>:INTEL_BUG20231210>
-  $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:GNU_PR93762>
-  $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:GNU_PR112964>
-  $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:GNU_PR114827>
-  $<$<COMPILE_LANG_AND_ID:Fortran,NAG>:NAG_BUG20231204>
-  $<$<COMPILE_LANG_AND_ID:Fortran,NAG>:NAG_BUG20231206>
-)
-
-# Required compiler options
-add_compile_options($<$<COMPILE_LANG_AND_ID:Fortran,NAG>:-f2018>)
-add_compile_options($<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-ffree-line-length-none>)
-add_compile_options("$<$<COMPILE_LANG_AND_ID:Fortran,Intel,IntelLLVM>:-standard-semantics>"
-  "$<$<AND:$<NOT:$<BOOL:${ENABLE_STD_MOD_PROC_NAME}>>,$<COMPILE_LANG_AND_ID:Fortran,Intel,IntelLLVM>>:SHELL:-assume nostd_mod_proc_name>")
+function(petaca_compile_settings target)
+  target_compile_definitions(${target} PRIVATE
+    $<$<BOOL:${PETACA_REAL128}>:HAVE_REAL128>
+    $<$<CONFIG:Release,RelWithDebInfo>:NDEBUG>
+    $<$<Fortran_COMPILER_ID:IntelLLVM>:INTEL_BUG20231122>
+    $<$<Fortran_COMPILER_ID:Intel,IntelLLVM>:INTEL_BUG20231123>
+    $<$<Fortran_COMPILER_ID:GNU>:GNU_PR114827>)
+  target_compile_options(${target} PRIVATE
+    $<$<Fortran_COMPILER_ID:NAG>:-f2018>
+    $<$<Fortran_COMPILER_ID:GNU>:-ffree-line-length-none>
+    $<$<Fortran_COMPILER_ID:Intel,IntelLLVM>:-standard-semantics>
+    "$<$<AND:$<NOT:$<BOOL:${ENABLE_STD_MOD_PROC_NAME}>>,$<Fortran_COMPILER_ID:Intel,IntelLLVM>>:SHELL:-assume nostd_mod_proc_name>")
+endfunction()
 
 add_subdirectory(src)
-
-if(BUILD_TESTING)
+if(PETACA_BUILD_TESTING)
+  enable_testing()
   add_subdirectory(test)
+  add_subdirectory(templates)
 endif()
-
-if(BUILD_EXAMPLES)
+if(PETACA_BUILD_EXAMPLES)
   add_subdirectory(examples)
 endif()
-
-if(BUILD_HTML)
+if(PETACA_BUILD_HTML)
+  list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
   find_package(Sphinx REQUIRED)
   add_subdirectory(doc/sphinx)
 endif()
-
-add_subdirectory(templates)
