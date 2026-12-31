@@ -5,7 +5,6 @@ provide broadly useful capabilities; things that I find myself using
 repeatedly across many software projects.
 
 .. todo::
-   * Build instructions
    * Convert documentation to html for:
 
      * secure_hash module
@@ -17,11 +16,10 @@ repeatedly across many software projects.
    :maxdepth: 2
    :caption: Contents:
 
-   parameter_lists
+   installation
    map_any_type
    fortran_dynamic_loader
    timer_tree_type
-   fyajl
 
 
 
@@ -31,3 +29,10 @@ repeatedly across many software projects.
 .. * :ref:`genindex`
 .. * :ref:`modindex`
 .. * :ref:`search`
+
+Independent components
+----------------------
+
+* `ParameterList <https://github.com/nncarlson/parameter-list>`_ provides
+  hierarchical parameter lists with JSON input and output.
+* `fYAJL <https://github.com/nncarlson/fyajl>`_ provides the streaming JSON parser.
