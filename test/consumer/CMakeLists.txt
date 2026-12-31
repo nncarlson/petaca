@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.21)
+project(PetacaConsumer LANGUAGES Fortran)
+
+if(EMBED)
+  include(CTest)
+  if(PARSER_FIRST)
+    include(FetchContent)
+    FetchContent_Declare(fyajl SOURCE_DIR "${FETCHCONTENT_SOURCE_DIR_FYAJL}")
+    FetchContent_MakeAvailable(fyajl)
+  endif()
+  add_subdirectory(../.. petaca)
+else()
+  find_package(Petaca CONFIG REQUIRED)
+endif()
+
+add_executable(consumer ../../examples/collection.F90)
+target_link_libraries(consumer PRIVATE Petaca::petaca)
+if(PARSER_FIRST)
+  target_link_libraries(consumer PRIVATE fYAJL::fyajl)
+endif()
+
+# Exercise the static archives as inputs to a shared object too.
+add_library(plugin MODULE plugin.F90)
+target_link_libraries(plugin PRIVATE Petaca::petaca)
+
+if(NOT EMBED)
+  if(APPLE)
+    set_property(TARGET consumer PROPERTY INSTALL_RPATH "@loader_path/../lib")
+  elseif(UNIX)
+    set_property(TARGET consumer PROPERTY INSTALL_RPATH "$ORIGIN/../lib")
+  endif()
+  install(TARGETS consumer DESTINATION bin)
+endif()

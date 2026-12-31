@@ -16,12 +16,11 @@ if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
                 PROPERTY COMPILE_FLAGS -fno-range-check)
 endif()
 
-
 add_library(petaca ${SRC})
 add_library(Petaca::petaca ALIAS petaca)
 petaca_compile_settings(petaca)
 
-set(LIB_MOD_DIR "${CMAKE_CURRENT_BINARY_DIR}/mod_files/")
+set(LIB_MOD_DIR "${CMAKE_CURRENT_BINARY_DIR}/mod_files/petaca/")
 set_target_properties(petaca PROPERTIES Fortran_MODULE_DIRECTORY "${LIB_MOD_DIR}")
 if(NOT BUILD_SHARED_LIBS AND NOT DEFINED CMAKE_POSITION_INDEPENDENT_CODE)
   set_property(TARGET petaca PROPERTY POSITION_INDEPENDENT_CODE ON)

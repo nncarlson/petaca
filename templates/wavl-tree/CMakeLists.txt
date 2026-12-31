@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.19)
 
 project(wavl-tree Fortran)
 
-if(PROJECT_IS_TOP_LEVEL)
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
   enable_testing()
 endif()
 
