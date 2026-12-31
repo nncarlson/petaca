@@ -22,7 +22,6 @@ repeatedly across many software projects.
    fortran_dynamic_loader
    timer_tree_type
    fyajl
-   json
 
 
 

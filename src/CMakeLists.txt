@@ -2,7 +2,6 @@ set(SRC
     f90_assert.F90
     fortran_dynamic_loader.F90
     map_any_type.F90
-    json.F90
     state_history_type.F90
     secure_hash/secure_hash_class.F90
     secure_hash/secure_hash_factory.F90
