@@ -13,7 +13,7 @@ else()
   find_package(Petaca CONFIG REQUIRED)
 endif()
 
-add_executable(consumer ../../examples/collection.F90)
+add_executable(consumer ../../example/collection.F90)
 target_link_libraries(consumer PRIVATE Petaca::petaca)
 if(PARSER_FIRST)
   target_link_libraries(consumer PRIVATE fYAJL::fyajl)

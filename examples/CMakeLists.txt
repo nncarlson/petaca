@@ -1,2 +1,0 @@
-add_subdirectory(map_any_type)
-add_subdirectory(timer_tree)

@@ -19,7 +19,7 @@ target_link_libraries(my_app PRIVATE Petaca::petaca)
 ```
 
 See the [installation guide](doc/sphinx/installation.rst),
-[collection example](examples/collection.F90), and
+[collection example](example/collection.F90), and
 [module documentation](https://petaca.readthedocs.io/).
 
 The compilers currently supported/tested are:
