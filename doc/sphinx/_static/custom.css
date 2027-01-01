@@ -1,0 +1,33 @@
+/* Indent method descriptions beneath their signatures. */
+.method-description {
+  margin-left: 2em;
+}
+
+/* Scale Furo's document headings while preserving their proportions. */
+article[role="main"] {
+  --petaca-heading-scale: 0.85;
+}
+
+article[role="main"] h1 {
+  font-size: calc(2.5em * var(--petaca-heading-scale));
+}
+
+article[role="main"] h2 {
+  font-size: calc(2em * var(--petaca-heading-scale));
+}
+
+article[role="main"] h3 {
+  font-size: calc(1.5em * var(--petaca-heading-scale));
+}
+
+article[role="main"] h4 {
+  font-size: calc(1.25em * var(--petaca-heading-scale));
+}
+
+article[role="main"] h5 {
+  font-size: calc(1.125em * var(--petaca-heading-scale));
+}
+
+article[role="main"] h6 {
+  font-size: calc(1em * var(--petaca-heading-scale));
+}
