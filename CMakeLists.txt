@@ -27,7 +27,11 @@ option(ENABLE_STD_MOD_PROC_NAME "Build with -assume std_mod_proc_name when using
 
 include(cmake/FetchParameterList.cmake)
 include(CheckFortranSourceCompiles)
-check_fortran_source_compiles("use::iso_fortran_env;real(real128)::x;end" PETACA_REAL128 SRC_EXT ".f90")
+check_fortran_source_compiles("
+  use iso_fortran_env, only: real128
+  real(real128) :: x
+  end
+" PETACA_REAL128 SRC_EXT ".f90")
 
 function(petaca_compile_settings target)
   target_compile_definitions(${target} PRIVATE
