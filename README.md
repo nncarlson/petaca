@@ -18,6 +18,16 @@ find_package(Petaca CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE Petaca::petaca)
 ```
 
+With the Fortran Package Manager (fpm), a single dependency on a local
+Petaca checkout supplies the same modules:
+
+```toml
+[dependencies]
+petaca = { path = "../petaca" }
+```
+
+Run `fpm test` and `fpm run --example collection` from the Petaca checkout.
+
 See the [installation guide](doc/sphinx/installation.rst),
 [collection example](example/collection.F90), and
 [module documentation](https://petaca.readthedocs.io/).
