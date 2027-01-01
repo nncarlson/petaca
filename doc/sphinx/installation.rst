@@ -134,7 +134,7 @@ Petaca pulls in ParameterList 1.0.2, which pulls in fYAJL 2.1.2. An
 application declaring only Petaca can directly use ``parameter_list_type``,
 ``parameter_list_json``, and ``fyajl_parser_type``. No separate installation
 or CMake configuration is needed. To try the downstream example, run
-``fpm run`` from ``test/consumer/fpm/``.
+``fpm run`` from ``test/packaging/fpm/``.
 
 Building the collection
 ~~~~~~~~~~~~~~~~~~~~~~~
