@@ -38,7 +38,7 @@
 !!    a pointer.
 !!
 
-#include "petaca_assert.inc"
+#include "../petaca_assert.inc"
 
 module secure_hash_factory
 

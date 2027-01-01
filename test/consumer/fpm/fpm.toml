@@ -1,0 +1,4 @@
+name = "petaca-consumer"
+
+[dependencies]
+petaca = { path = "../../.." }

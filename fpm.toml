@@ -1,0 +1,72 @@
+name = "petaca"
+version = "VERSION"
+license = "MIT"
+description = "A collection of modern Fortran modules and components"
+
+[build]
+auto-tests = false
+auto-examples = false
+
+[fortran]
+# The assertion macros call the external petaca_assert subroutine.
+implicit-external = true
+
+[install]
+library = true
+module-dir = "lib"
+
+[preprocess.cpp]
+suffixes = ["F90"]
+
+[dependencies]
+parameter-list = { git = "https://github.com/nncarlson/parameter-list.git", tag = "v1.0.2" }
+
+[features]
+compiler.linux.link-time-flags = "-ldl"
+compiler.gfortran.flags = "-ffree-line-length-none -fPIC"
+compiler.gfortran.preprocess.cpp.macros = ["HAVE_REAL128"]
+compiler.ifx.flags = "-standard-semantics -assume nostd_mod_proc_name"
+compiler.ifx.preprocess.cpp.macros = ["HAVE_REAL128"]
+compiler.flang.flags = "-fPIC"
+compiler.nagfor.flags = "-f2018 -PIC"
+compiler.nagfor.preprocess.cpp.macros = ["HAVE_REAL128"]
+release.flags = "-O3"
+release.preprocess.cpp.macros = ["NDEBUG"]
+
+[profiles]
+default = ["compiler"]
+
+[[test]]
+name = "map_any"
+source-dir = "test"
+main = "test_map_any_type.F90"
+
+[[test]]
+name = "state_history"
+source-dir = "test"
+main = "test_state_history_type.F90"
+
+[[test]]
+name = "secure_hash"
+source-dir = "test"
+main = "test_secure_hash.F90"
+
+[[test]]
+name = "timer_tree"
+source-dir = "test"
+main = "test_timer_tree.F90"
+
+[[example]]
+name = "collection"
+source-dir = "example"
+main = "collection.F90"
+
+[[example]]
+name = "map_any_example"
+source-dir = "example"
+main = "map_any_example.F90"
+
+[[example]]
+name = "timer_tree_example"
+source-dir = "example"
+main = "timer_tree_example.F90"
