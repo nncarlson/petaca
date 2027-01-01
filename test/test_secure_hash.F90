@@ -39,22 +39,33 @@ module valid_hash_function
 
 contains
 
-  logical function valid_hash_aux (h)
+  ! fpm runs tests in the source tree. Never replace an existing file.
+  subroutine open_test_data(unit, path)
+    integer, intent(out) :: unit
+    integer(int64) :: tick
+    character(*), intent(out) :: path
+    call system_clock(tick)
+    write(path,'(a,i0)') 'petaca-hash-test-', tick
+    open(newunit=unit,file=path,status='new',action='write',access='stream')
+  end subroutine open_test_data
+
+  logical function valid_hash_aux (h, unit, path)
     class(secure_hash), intent(inout) :: h
-    integer :: unit, comstat
+    integer, intent(in) :: unit
+    integer :: comstat
+    character(*), intent(in) :: path
     character(:), allocatable :: command
-    !! Write the computed hash sum of the data (checksum format)
-    open(newunit=unit,file='file.sum',status='replace',action='write')
-    write(unit,'(2a)') h%hexdigest(), '  file.tmp'
-    close(unit)
-    !! Run the system checksum command to verify the result.
+
+    flush(unit)
     select type (h)
     type is (md5_hash)
-      command = 'md5sum --quiet -c file.sum'
+      command = 'md5sum'
     type is (sha1_hash)
-      command = 'sha1sum --quiet -c file.sum'
+      command = 'sha1sum'
     end select
+    command = "echo '" // h%hexdigest() // "  " // trim(path) // "' | " // command // " --quiet -c -"
     call execute_command_line (command, exitstat=comstat)
+    close(unit, status='delete')
     valid_hash_aux = (comstat == 0)
   end function valid_hash_aux
 
@@ -66,10 +77,11 @@ contains
 
     class(secure_hash), allocatable :: h
     integer :: unit
+    character(48) :: path
 
     !! Write the data to disk.
     call new_secure_hash (h, hashtype)
-    open(newunit=unit,file='file.tmp',status='replace',action='write',access='stream')
+    call open_test_data(unit, path)
     select type (a)
     type is (integer(int8))
       write(unit) a
@@ -121,9 +133,7 @@ contains
       write(unit) a
       call h%update (a)
     end select
-    close(unit)
-
-    valid_hash_0 = valid_hash_aux(h)
+    valid_hash_0 = valid_hash_aux(h, unit, path)
 
   end function valid_hash_0
 
@@ -135,10 +145,11 @@ contains
 
     class(secure_hash), allocatable :: h
     integer :: unit
+    character(48) :: path
 
     !! Write the data to disk.
     call new_secure_hash (h, hashtype)
-    open(newunit=unit,file='file.tmp',status='replace',action='write',access='stream')
+    call open_test_data(unit, path)
     select type (a)
     type is (integer(int8))
       write(unit) a
@@ -190,9 +201,7 @@ contains
       write(unit) a
       call h%update (a)
     end select
-    close(unit)
-
-    valid_hash_1 = valid_hash_aux(h)
+    valid_hash_1 = valid_hash_aux(h, unit, path)
 
   end function valid_hash_1
 
@@ -204,10 +213,11 @@ contains
 
     class(secure_hash), allocatable :: h
     integer :: unit
+    character(48) :: path
 
     !! Write the data to disk.
     call new_secure_hash (h, hashtype)
-    open(newunit=unit,file='file.tmp',status='replace',action='write',access='stream')
+    call open_test_data(unit, path)
     select type (a)
     type is (integer(int8))
       write(unit) a
@@ -259,9 +269,7 @@ contains
       write(unit) a
       call h%update (a)
     end select
-    close(unit)
-
-    valid_hash_2 = valid_hash_aux(h)
+    valid_hash_2 = valid_hash_aux(h, unit, path)
 
   end function valid_hash_2
 
@@ -273,10 +281,11 @@ contains
 
     class(secure_hash), allocatable :: h
     integer :: unit
+    character(48) :: path
 
     !! Write the data to disk.
     call new_secure_hash (h, hashtype)
-    open(newunit=unit,file='file.tmp',status='replace',action='write',access='stream')
+    call open_test_data(unit, path)
     select type (a)
     type is (integer(int8))
       write(unit) a
@@ -328,9 +337,7 @@ contains
       write(unit) a
       call h%update (a)
     end select
-    close(unit)
-
-    valid_hash_3 = valid_hash_aux(h)
+    valid_hash_3 = valid_hash_aux(h, unit, path)
 
   end function valid_hash_3
 
