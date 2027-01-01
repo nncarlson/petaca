@@ -10,12 +10,6 @@ set(SRC
     timer_tree_type.F90
 )
 
-if(CMAKE_Fortran_COMPILER_ID MATCHES GNU)
-  set_property (SOURCE secure_hash/md5_hash_type.F90
-                       secure_hash/sha1_hash_type.F90
-                PROPERTY COMPILE_FLAGS -fno-range-check)
-endif()
-
 add_library(petaca ${SRC})
 add_library(Petaca::petaca ALIAS petaca)
 petaca_compile_settings(petaca)

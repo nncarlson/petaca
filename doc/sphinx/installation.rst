@@ -1,7 +1,12 @@
 Building and installing Petaca
 ==============================
 
-Use CMake 3.21 or later, Git, and a Fortran 2018 compiler. Start with a fresh
+Use CMake 3.21 or later, Git, and a Fortran 2018 compiler. The minimum
+supported versions are GNU gfortran 14.3, Intel ifx 2024.2, NAG nagfor 7.2,
+and LLVM flang 19.1. Classic Intel ifort is no longer supported. CMake does
+not enforce these version minimums.
+
+Start with a fresh
 build directory and installation prefix when upgrading from the single-library
 distribution. Installing over an old tree can leave obsolete module files behind.
 

@@ -37,9 +37,6 @@
 !!    for HASH_TYPE are 'md5' and 'sha1'.  HASH may be either allocatable or
 !!    a pointer.
 !!
-!!    With the Intel compiler, HASH is limited to being allocatable only, due
-!!    to a missing implementation of a Fortran 2008 feature.
-!!
 
 #include "petaca_assert.inc"
 
@@ -54,12 +51,7 @@ module secure_hash_factory
   public :: secure_hash, new_secure_hash
 
   interface new_secure_hash
-#ifdef INTEL_BUG20231123
-    ! Intel compiler can't distinguish the two specifics per F2008
-    procedure new_secure_hash_alloc!, new_secure_hash_ptr
-#else
     procedure new_secure_hash_alloc, new_secure_hash_ptr
-#endif
   end interface
 
 contains

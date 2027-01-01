@@ -22,10 +22,11 @@ See the [installation guide](doc/sphinx/installation.rst),
 [collection example](example/collection.F90), and
 [module documentation](https://petaca.readthedocs.io/).
 
-The compilers currently supported/tested are:
-* NAG nagfor 7.0, 7.1, and 7.2 (recent builds of those versions)
-* GNU gfortran 12, 13, 14, and 15
-* Intel ifx OneAPI 2024, 2025; also classic ifort from OneAPI
-* LLVM flang versions 19.1 and 20.1
+## Minimum supported compiler versions
 
-Other compilers supporting the Fortran 2018 standard should work as well.
+* GNU gfortran 14.3
+* Intel ifx 2024.2
+* NAG nagfor 7.2
+* LLVM flang 19.1
+
+Other Fortran 2018 compilers may work. Classic Intel ifort is no longer supported.

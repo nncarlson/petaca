@@ -32,12 +32,10 @@ check_fortran_source_compiles("use::iso_fortran_env;real(real128)::x;end" PETACA
 function(petaca_compile_settings target)
   target_compile_definitions(${target} PRIVATE
     $<$<BOOL:${PETACA_REAL128}>:HAVE_REAL128>
-    $<$<CONFIG:Release,RelWithDebInfo>:NDEBUG>
-    $<$<Fortran_COMPILER_ID:IntelLLVM>:INTEL_BUG20231122>
-    $<$<Fortran_COMPILER_ID:Intel,IntelLLVM>:INTEL_BUG20231123>
-    $<$<Fortran_COMPILER_ID:GNU>:GNU_PR114827>)
+    $<$<CONFIG:Release,RelWithDebInfo>:NDEBUG>)
   target_compile_options(${target} PRIVATE
     $<$<Fortran_COMPILER_ID:NAG>:-f2018>
+    # Expanded assertion macros include the source path and can exceed 132 columns.
     $<$<Fortran_COMPILER_ID:GNU>:-ffree-line-length-none>
     $<$<Fortran_COMPILER_ID:Intel,IntelLLVM>:-standard-semantics>
     "$<$<AND:$<NOT:$<BOOL:${ENABLE_STD_MOD_PROC_NAME}>>,$<Fortran_COMPILER_ID:Intel,IntelLLVM>>:SHELL:-assume nostd_mod_proc_name>")

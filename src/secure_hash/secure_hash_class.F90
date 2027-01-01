@@ -90,12 +90,6 @@
 !!    so we pass just the first element of the array in these cases (dicey?)
 !!
 
-#ifdef NAGFOR
-#define NAG_WORKAROUND
-#endif
-
-#include "petaca_assert.inc"
-
 module secure_hash_class
 
   use,intrinsic :: iso_c_binding, only: c_loc, c_f_pointer
@@ -776,11 +770,6 @@ contains
   subroutine update_char_0 (this, data)
     class(secure_hash), intent(inout) :: this
     character(*), intent(in) :: data
-#ifdef NAG_WORKAROUND
-    !! There's something wrong with the -C generated code.
-    !! Probably ought to do something similar with the other flavors below.
-    if (len(data) == 0) return
-#endif
     call update_char (this, data, len(data))
   end subroutine
 
