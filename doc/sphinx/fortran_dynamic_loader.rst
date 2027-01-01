@@ -1,122 +1,101 @@
-=================================
-The fortran_dynamic_loader module
-=================================
-The ``fortran_dynamic_loader`` module defines an object-oriented Fortran
-interface to the system dynamic loader as implemented by the POSIX C functions
-``dlopen``, ``dlclose``, ``dlsym``, and ``dlerror``.
+Dynamic Loading
+===============
 
-Synopsis
-========
+The ``fortran_dynamic_loader`` module provides access to the system's
+dynamic loader through a ``shlib`` object. Open a shared library, look up
+a procedure or data symbol by name, and close the library when you are
+finished using its symbols.
 
-.. code-block:: fortran
+Calling a library function
+--------------------------
 
-   use fortran_dynamic_loader
-   use,intrinsic :: iso_c_binding, only: c_ptr, c_f_pointer
-   use,intrinsic :: iso_c_binding, only: c_funptr, c_f_procpointer
-
-Defines:
-
-* derived type: ``shlib``
-* subroutines: ``shlib%open``, ``shlib%close``, ``shlib%func``, ``shlib%sym``
-* parameters: ``RTLD_LAZY``, ``RTLD_NOW``, ``RTLD_LOCAL``, ``RTLD_GLOBAL``
-
-Link with the system DL library (``-ldl`` on Linux) to
-resolve the symbols ``dlopen``, ``dlclose``, ``dlsym``, and ``dlerror``.
-
-The shlib derived type
-======================
-The derived type ``shlib`` implements the dynamic loading of a shared
-library and access to data and procedures defined by the library.
-
-Type bound subroutines
-----------------------
-The derived type has the following type bound subroutines. Each subroutine has
-the optional ``intent(out)`` arguments ``stat`` and ``errmsg``. If the integer
-``stat`` is present, it is assigned the value 0 if the subroutine completes
-successfully, and a nonzero value if an error occurs. In the latter case,
-the deferred-length allocatable character variable ``errmsg``, if present,
-is assigned the error string returned by the underlying system dl library.
-If ``stat`` is not present and an error occurs, the error string is written
-to the preconnected error unit and the program exits with a nonzero status.
-
-``open(filename, mode [,stat [,errmsg]])``
-  Load the shared library file named by the character argument ``filename``
-  and associate it with the ``shlib`` object. If ``filename`` contains a slash
-  ``/`` it is interpreted as a relative or absolute pathname. Otherwise the
-  dynamic loader searches a certain list of directories for the library; see
-  the system documentation for ``dlopen`` for a detailed description of the
-  search process.
-
-  One of the following two parameters must be passed as the ``mode`` argument:
-
-  ``RTLD_LAZY``
-    Only resolve symbols as the code that references them is executed
-    (lazy binding).
-
-  ``RTLD_NOW``
-    All undefined symbols in the library are resolved before the ``open``
-    procedure returns.  An error occurs if this is not possible.  This
-    is also the behavior if the environment variable ``LD_BIND_NOW`` is
-    set to a nonempty string (Linux).
-
-  One of the following parameters may optionally be or'ed with the preceding
-  values before being passed as the ``mode`` argument; for example,
-  ``mode = ior(RTLD_LAZY,RTLD_GLOBAL)``.
-
-  ``RTLD_GLOBAL``
-    The symbols defined by this library will be made available for symbol
-    resolution of subsequently loaded libraries.
-
-  ``RTLD_LOCAL``
-    This is the converse of ``RTLD_GLOBAL`` and the default. Symbols
-    defined by this library are not made available to resolve references
-    in subsequently loaded libraries.
-
-  See the system documentation for ``dlopen`` for more details.
-
-``close([stat [,errmsg]])``
-  Decrement the reference count on the shared library. When the reference
-  count reaches zero, the shared library is unloaded.  See the system
-  documentation for ``dlclose`` for a detailed description of the behavior.
-
-``func(symbol, funptr [,stat [,errmsg]])``
-  Get the memory address where the specified function symbol from the shared
-  library is loaded. The character argument ``symbol`` gives the symbol name,
-  and the address is returned in the ``type(c_funptr)`` argument ``funptr``.
-  The caller is responsible for converting this C function pointer to an
-  appropriate Fortran procedure pointer using ``c_f_procpointer`` from the
-  intrinsic ``iso_c_binding`` module.
-
-``sym(symbol, symptr [,stat [,errmsg]])``
-  Get the memory address where the specified data symbol from the shared
-  library is loaded.  The character argument ``symbol`` gives the symbol
-  name, and the address is returned in the ``type(c_ptr)`` argument
-  ``symptr``.  The caller is responsible for converting this C pointer
-  value to an appropriate Fortran data pointer using ``c_f_pointer`` from
-  the intrinsic ``iso_c_binding`` module.
-
-An example
-==========
-Load the C math library libm.so and calculate the cube root of 8 using
-the function cbrtf from the library.
+This example loads the single-precision cube root function from the
+C math library on Linux. Adjust the library name for your system.
+Some systems provide ``libm.so`` as a linker script, so the example
+uses the runtime name ``libm.so.6``.
 
 .. code-block:: fortran
 
-    use fortran_dynamic_loader
-    use,intrinsic :: iso_c_binding, only: c_funptr, c_f_procpointer
+   program cube_root
+     use iso_c_binding, only: c_float, c_funptr, c_f_procpointer
+     use fortran_dynamic_loader, only: shlib, RTLD_NOW
+     implicit none
+     abstract interface
+       function unary(x) bind(c) result(y)
+         import c_float
+         real(c_float), value :: x
+         real(c_float) :: y
+       end function
+     end interface
+     type(shlib) :: lib
+     type(c_funptr) :: address
+     procedure(unary), pointer :: cube
 
-    abstract interface
-      real function f(x)
-        real, value :: x
-      end function
-    end interface
-    procedure(f), pointer :: cbrtf
+     call lib%open('libm.so.6', RTLD_NOW)
+     call lib%func('cbrtf', address)
+     call c_f_procpointer(address, cube)
+     print *, cube(8.0_c_float)   ! 2.0
+     nullify(cube)
+     call lib%close()
+   end program
 
-    type(shlib) :: libm
-    type(c_funptr) :: funptr
+The loader returns an address. The caller supplies the matching
+interoperable interface, including the argument passing convention.
+When linking manually, include the system dynamic loader library where
+required (for example, ``-ldl`` on Linux).
 
-    call libm%open('libm.so', RTLD_NOW)
-    call libm%func('cbrtf', funptr)
-    call c_f_procpointer(funptr, cbrtf)
-    if (cbrtf(8.0) /= 2.0) print *, 'error'
-    call libm%close
+Opening and closing a library
+-----------------------------
+
+.. method-doc::
+
+   call lib%open(filename, mode [, stat] [, errmsg])
+
+   Open the shared library named by ``filename``. A name containing a slash
+   specifies a relative or absolute path. Otherwise the system uses its
+   library search path. See the system documentation for ``dlopen``.
+
+   Choose ``RTLD_NOW`` to resolve symbols before the call returns, or
+   ``RTLD_LAZY`` to allow deferred resolution of function references.
+   On Linux a nonempty ``LD_BIND_NOW`` overrides lazy binding.
+
+   The default ``RTLD_LOCAL`` keeps the library's symbols local to the
+   loading group. Use ``ior(RTLD_NOW, RTLD_GLOBAL)`` to make them
+   available to subsequently loaded libraries.
+
+.. method-doc::
+
+   call lib%close([stat] [, errmsg])
+
+   Release the reference acquired by ``open``. The system may unload
+   the library when the last reference is released. Pair each successful
+   open with one close. Stop using all pointers obtained from the library
+   before closing it.
+
+Looking up symbols
+------------------
+
+.. method-doc::
+
+   call lib%func(symbol, funptr [, stat] [, errmsg])
+
+   Look up a procedure by its exported name. Convert the returned
+   ``type(c_funptr)`` address with ``c_f_procpointer``, as above.
+
+.. method-doc::
+
+   call lib%sym(symbol, symptr [, stat] [, errmsg])
+
+   Look up a data object by its exported name. Convert the returned
+   ``type(c_ptr)`` address with ``c_f_pointer`` from ``iso_c_binding``.
+   Supply the shape when associating an array pointer.
+
+Handling errors
+---------------
+
+Each method accepts an optional integer ``stat`` and a deferred-length
+allocatable character variable ``errmsg``. With ``stat`` present, zero
+indicates success. On failure the method returns a nonzero status and,
+if requested, allocates ``errmsg`` with a diagnostic. Check the status
+before using the result. Without ``stat``, a failure prints the diagnostic
+on the error unit and terminates the program.
