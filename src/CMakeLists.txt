@@ -46,6 +46,11 @@ if(PETACA_ENABLE_INSTALL)
   set(config_dir lib/cmake/Petaca)
   configure_package_config_file("${PROJECT_SOURCE_DIR}/cmake/PetacaConfig.cmake.in"
     "${CMAKE_CURRENT_BINARY_DIR}/PetacaConfig.cmake" INSTALL_DESTINATION "${config_dir}")
+  write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/PetacaConfigVersion.cmake"
+    COMPATIBILITY AnyNewerVersion)
   install(EXPORT PetacaTargets NAMESPACE Petaca:: DESTINATION "${config_dir}")
-  install(FILES "${CMAKE_CURRENT_BINARY_DIR}/PetacaConfig.cmake" DESTINATION "${config_dir}")
+  install(FILES
+    "${CMAKE_CURRENT_BINARY_DIR}/PetacaConfig.cmake"
+    "${CMAKE_CURRENT_BINARY_DIR}/PetacaConfigVersion.cmake"
+    DESTINATION "${config_dir}")
 endif()

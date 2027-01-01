@@ -25,6 +25,20 @@ The compiler-specific ``.mod`` files are installed beside the libraries in
 ``lib/``. CMake package files go under ``lib/cmake/`` and licenses under
 ``share/licenses/``.
 
+Release versions
+----------------
+
+Petaca uses calendar versions of the form ``YY.MM`` with an optional patch
+number, such as ``23.11.1``. The top-level ``VERSION`` file supplies the
+collection version for CMake and this guide. Git tags add a leading ``v``.
+ParameterList and fYAJL have independent versions.
+
+Use ``find_package(Petaca 26.12 CONFIG REQUIRED)`` to request that release
+or any newer one. For an exact match, use the full version including the
+zero-padded month, as in ``find_package(Petaca 27.01 EXACT CONFIG REQUIRED)``.
+The calendar version does not imply ABI compatibility. Petaca's library
+filenames remain unversioned.
+
 Dependency sources
 ------------------
 

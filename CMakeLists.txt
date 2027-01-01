@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(Petaca Fortran)
+set(PETACA_VERSION_FILE "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+file(STRINGS "${PETACA_VERSION_FILE}" PETACA_VERSION LIMIT_COUNT 1)
+project(Petaca VERSION "${PETACA_VERSION}" LANGUAGES Fortran)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PETACA_VERSION_FILE}")
 
 # CMake does not currently provide the PIC flag for LLVMFlang on Linux.
 # LLVMFlang 23 requires it for shared-library builds; older tested versions
